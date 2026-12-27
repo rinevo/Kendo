@@ -10814,6 +10814,24 @@ button.reset-btn {
     margin-bottom: 0 !important;
 }
 
+/* 表彰式（閉会式）はイベント画面と同じ横幅でイラストの高さを削らず全領域を表示 */
+.ceremony-closing-view .ceremony-art-wrap {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+}
+
+.ceremony-closing-view .ceremony-art-img {
+    width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+}
+
 .ceremony-scroll-body,
 .ceremony-diploma-card,
 .event-body-scroll,
