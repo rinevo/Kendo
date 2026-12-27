@@ -9815,10 +9815,11 @@ body.bg-dojo {
 
 /* ── 🏠 タイトル／モード選択画面：1画面完結 ── */
 .mode-select-screen {
-    justify-content: center;
+    justify-content: safe center;
     align-items: center;
     padding: 12px 20px !important;
     gap: 12px;
+    overflow-y: auto !important;
 }
 
 .mode-select-hero {
@@ -9845,6 +9846,7 @@ body.bg-dojo {
 }
 
 .mode-card {
+    min-height: 0 !important;
     padding: 16px 18px !important;
     display: flex !important;
     flex-direction: column !important;
@@ -9868,6 +9870,8 @@ body.bg-dojo {
 }
 
 .mode-card-desc {
+    min-height: 0 !important;
+    flex: 0 1 auto !important;
     font-size: 0.8rem !important;
     line-height: 1.45 !important;
     margin: 0 !important;
@@ -11078,39 +11082,37 @@ button.reset-btn {
         gap: 0 !important;
     }
 
-    /* タイトル画面（スマホ縦2段コンパクト） */
+    /* タイトル画面（iPad 768px では横2列を維持し、640px以下のスマホで縦2段コンパクト化） */
     .mode-select-screen {
-        padding: 8px 10px !important;
-        gap: 8px;
-        justify-content: space-evenly;
+        padding: 10px 12px !important;
+        gap: 10px;
     }
 
     .mode-select-lead {
-        font-size: 0.76rem !important;
-    }
-
-    .mode-cards-grid {
-        grid-template-columns: 1fr !important;
-        gap: 8px !important;
+        font-size: 0.8rem !important;
     }
 
     .mode-card {
-        padding: 10px 12px !important;
-        gap: 4px !important;
+        min-height: 0 !important;
+        padding: 12px 14px !important;
+        gap: 6px !important;
     }
 
-    .mode-card-icon,
-    .mode-card-desc,
-    .mode-card-features {
-        display: none !important;
+    .mode-card-icon {
+        font-size: 1.6rem !important;
     }
 
     .mode-card-title {
-        font-size: 1.05rem !important;
+        font-size: 1.12rem !important;
     }
 
     .mode-card-tagline {
-        font-size: 0.76rem !important;
+        font-size: 0.78rem !important;
+    }
+
+    .mode-card-desc {
+        font-size: 0.74rem !important;
+        line-height: 1.4 !important;
     }
 
     .btn-mode-start {
@@ -11326,5 +11328,23 @@ button.reset-btn {
     .ceremony-art-wrap {
         min-height: 130px;
         max-height: 36dvh !important;
+    }
+}
+
+/* スマホ縦画面（<= 640px）：モード選択カードを縦2段コンパクト表示 */
+@media (max-width: 640px) {
+    .mode-cards-grid {
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+    }
+    .mode-card {
+        min-height: 0 !important;
+        padding: 10px 12px !important;
+        gap: 4px !important;
+    }
+    .mode-card-icon,
+    .mode-card-desc,
+    .mode-card-features {
+        display: none !important;
     }
 }
