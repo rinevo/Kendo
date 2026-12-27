@@ -9627,12 +9627,26 @@ function resetGame() {
     }
 }
 
+let cachedCombatAreaElem = null;
+
 function animationLoop(timestamp) {
-    const now = (typeof performance !== 'undefined') ? performance.now() : (timestamp || Date.now());
-    updateAndDrawFighter(playerCtx, 'player', false, now);
-    updateAndDrawFighter(enemyCtx, 'enemy', true, now);
-    if ((pendingRoundCallback || pendingClosingCallback) && !animators.player.keyframes && !animators.enemy.keyframes) {
-        flushPendingRound();
+    if (typeof document !== 'undefined' && document.hidden) {
+        requestAnimationFrame(animationLoop);
+        return;
+    }
+    if (!cachedCombatAreaElem && typeof document !== 'undefined') {
+        cachedCombatAreaElem = document.getElementById('combatAreaWrap');
+    }
+    const isCombatVisible = cachedCombatAreaElem && cachedCombatAreaElem.style.display !== 'none';
+    if (isCombatVisible || pendingRoundCallback || pendingClosingCallback) {
+        const now = (typeof performance !== 'undefined') ? performance.now() : (timestamp || Date.now());
+        if (isCombatVisible) {
+            updateAndDrawFighter(playerCtx, 'player', false, now);
+            updateAndDrawFighter(enemyCtx, 'enemy', true, now);
+        }
+        if ((pendingRoundCallback || pendingClosingCallback) && !animators.player.keyframes && !animators.enemy.keyframes) {
+            flushPendingRound();
+        }
     }
     requestAnimationFrame(animationLoop);
 }
@@ -9893,11 +9907,14 @@ window.KendoGameEngine = {
             }
         }
 
-        if (modeSelectScreen) modeSelectScreen.style.display = 'block';
+        if (modeSelectScreen) modeSelectScreen.style.display = 'flex';
         if (headerModeBar) headerModeBar.style.display = 'none';
         if (classicStageWrap) classicStageWrap.style.display = 'none';
         if (clubView) clubView.style.display = 'none';
         if (combatArea) combatArea.style.display = 'none';
+        const btnRules = document.getElementById('btnOpenBattleRules');
+        if (btnRules) btnRules.style.display = 'none';
+        window.KendoGameEngine.closeBattleRuleModal();
 
         if (window.KendoBGM && window.KendoBGM.play) {
             window.KendoBGM.play('title');
@@ -9990,6 +10007,8 @@ window.KendoGameEngine = {
         if (classicStageWrap) classicStageWrap.style.display = 'none';
         if (clubView) clubView.style.display = 'none';
         if (combatArea) combatArea.style.display = 'none';
+        const btnRules = document.getElementById('btnOpenBattleRules');
+        if (btnRules) btnRules.style.display = 'none';
 
         if (window.KendoClub && window.KendoClub.stopClubMiniCharaLoop) {
             window.KendoClub.stopClubMiniCharaLoop();
@@ -10049,6 +10068,8 @@ window.KendoGameEngine = {
         if (headerModeBar) headerModeBar.style.display = 'flex';
         if (classicStageWrap) classicStageWrap.style.display = '';
         if (combatArea) combatArea.style.display = '';
+        const btnRules = document.getElementById('btnOpenBattleRules');
+        if (btnRules) btnRules.style.display = 'inline-flex';
 
         state.customMatch = null;
         state.stageIndex = 0;
@@ -10095,6 +10116,8 @@ window.KendoGameEngine = {
             if (classicStageWrap) classicStageWrap.style.display = 'none';
             if (clubView) clubView.style.display = '';
             if (combatArea) combatArea.style.display = 'none';
+            const btnRules = document.getElementById('btnOpenBattleRules');
+            if (btnRules) btnRules.style.display = 'none';
 
             if (window.KendoBGM && window.KendoBGM.play) {
                 window.KendoBGM.play('club');
@@ -10134,6 +10157,9 @@ window.KendoGameEngine = {
         if (classicStageWrap) classicStageWrap.style.display = 'none';
         if (clubView) clubView.style.display = '';
         if (combatArea) combatArea.style.display = 'none';
+        const btnRules = document.getElementById('btnOpenBattleRules');
+        if (btnRules) btnRules.style.display = 'none';
+        window.KendoGameEngine.closeBattleRuleModal();
 
         if (window.KendoBGM) {
             if (window.KendoClub && window.KendoClub.getState) {
@@ -10182,6 +10208,8 @@ window.KendoGameEngine = {
         if (classicStageWrap) classicStageWrap.style.display = 'none';
         if (clubView) clubView.style.display = 'none';
         if (combatArea) combatArea.style.display = '';
+        const btnRules = document.getElementById('btnOpenBattleRules');
+        if (btnRules) btnRules.style.display = 'inline-flex';
 
         // 試合開始前（待機状態）はBGMを停止（審判の「始め！」で再生開始）
         if (window.KendoBGM && window.KendoBGM.stop) {
@@ -10268,7 +10296,37 @@ window.KendoGameEngine = {
     getKiaiBuff: function (who, kiaiLevel, skillVal) {
         return getKiaiBuff(who, kiaiLevel, skillVal);
     },
+
+    // ❓ バトルルール解説モーダル制御
+    openBattleRuleModal: function () {
+        const modal = document.getElementById('battleRuleModal');
+        if (modal) modal.style.display = 'flex';
+    },
+
+    closeBattleRuleModal: function () {
+        const modal = document.getElementById('battleRuleModal');
+        if (modal) modal.style.display = 'none';
+    },
+
+    // 📊 スマホ縦画面用：選手カード内レーダーチャート表示トグル
+    toggleCardRadar: function (side) {
+        const card = document.getElementById(side === 'enemy' ? 'enemyCard' : 'playerCard');
+        if (card) {
+            card.classList.toggle('radar-open');
+        }
+    },
 };
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        if (window.KendoGameEngine && window.KendoGameEngine.closeBattleRuleModal) {
+            window.KendoGameEngine.closeBattleRuleModal();
+        }
+        if (window.KendoClub && window.KendoClub.closeClubLogModal) {
+            window.KendoClub.closeClubLogModal();
+        }
+    }
+});
 
 window.playSound = playSound;
 

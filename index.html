@@ -9,62 +9,69 @@
 <body>
     <div class="game">
         <div class="header">
-            <div class="top-link">
-                <a href="https://rinevo.com" target="_self" rel="noopener noreferrer">rinevo.com</a>
-            </div>
-            <h1>⚔️ 剣道</h1>
-
-            <!-- 音響コントロール（BGM・効果音・ボイス連動） -->
-            <div class="bgm-control-bar" id="bgmControlBar">
-                <button type="button" class="btn-bgm-mute" id="bgmMuteBtn" onclick="window.KendoBGM && window.KendoBGM.toggleMute()" title="ミュート切り替え">🔊</button>
-                <div class="bgm-volume-slider-wrap" id="bgmVolumeSliderWrap">
-                    <span class="bgm-label">音量</span>
-                    <input type="range" id="bgmVolumeSlider" min="0" max="100" value="65" oninput="window.KendoBGM && window.KendoBGM.setVolume(this.value / 100)" onchange="window.KendoBGM && window.KendoBGM.setVolume(this.value / 100)" title="音量調節">
-                    <span class="bgm-vol-text" id="bgmVolumeText">65%</span>
+            <div class="header-main-row">
+                <div class="header-left-group">
+                    <div class="top-link">
+                        <a href="https://rinevo.com" target="_self" rel="noopener noreferrer">rinevo.com</a>
+                    </div>
+                    <h1>⚔️ 剣道</h1>
+                    <!-- モードプレイ中のみ表示されるトップナビバー -->
+                    <div class="header-mode-bar" id="headerModeBar" style="display: none;">
+                        <button type="button" class="btn-back-to-menu" onclick="window.KendoGameEngine.showModeSelect()">
+                            🏠 戻る
+                        </button>
+                        <span class="current-mode-badge" id="currentModeBadge">🏆 勝ち抜き五人掛け</span>
+                    </div>
                 </div>
-                <!-- 🎵 音量設定の位置に表示されるガイダンスバッジ -->
-                <div class="bgm-prompt-inline" id="bgmPromptBadge" onclick="window.KendoBGM && (window.KendoBGM.isMuted() ? window.KendoBGM.setMute(false) : window.KendoBGM.play('title', 400, true))" title="クリックでBGMを再生" style="display: none;">
-                    🎵 <span class="bgm-badge-text pulse">画面をクリックしてBGMを再生</span>
-                </div>
-            </div>
 
-            <!-- モードプレイ中のみ表示されるトップナビバー -->
-            <div class="header-mode-bar" id="headerModeBar" style="display: none;">
-                <button type="button" class="btn-back-to-menu" onclick="window.KendoGameEngine.showModeSelect()">
-                    🏠 モード選択へ戻る
-                </button>
-                <span class="current-mode-badge" id="currentModeBadge">🏆 勝ち抜き五人掛け</span>
+                <div class="header-right-group">
+                    <button type="button" class="btn-header-rules" id="btnOpenBattleRules" onclick="window.KendoGameEngine && window.KendoGameEngine.openBattleRuleModal()" title="バトルルール・構え・気合の解説を開く" style="display: none;">
+                        ❓ ルール
+                    </button>
+                    <!-- 音響コントロール（BGM・効果音・ボイス連動） -->
+                    <div class="bgm-control-bar" id="bgmControlBar">
+                        <button type="button" class="btn-bgm-mute" id="bgmMuteBtn" onclick="window.KendoBGM && window.KendoBGM.toggleMute()" title="ミュート切り替え">🔊</button>
+                        <div class="bgm-volume-slider-wrap" id="bgmVolumeSliderWrap">
+                            <span class="bgm-label">音量</span>
+                            <input type="range" id="bgmVolumeSlider" min="0" max="100" value="65" oninput="window.KendoBGM && window.KendoBGM.setVolume(this.value / 100)" onchange="window.KendoBGM && window.KendoBGM.setVolume(this.value / 100)" title="音量調節">
+                            <span class="bgm-vol-text" id="bgmVolumeText">65%</span>
+                        </div>
+                        <!-- 🎵 音量設定の位置に表示されるガイダンスバッジ -->
+                        <div class="bgm-prompt-inline" id="bgmPromptBadge" onclick="window.KendoBGM && (window.KendoBGM.isMuted() ? window.KendoBGM.setMute(false) : window.KendoBGM.play('title', 400, true))" title="クリックでBGMを再生" style="display: none;">
+                            🎵 <span class="bgm-badge-text pulse">BGM再生</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="stage-bar-wrap" id="classicStageBarWrap" style="display: none;">
-                <div class="stage-bar-header">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="stage-bar-title">🏆 勝ち抜き五人掛け</span>
+                <div class="stage-bar-inline">
+                    <div class="stage-bar-meta">
                         <button type="button" class="btn-rewatch-op" onclick="window.KendoGameEngine.playTrialOpeningVideo()" title="開幕オープニングアニメを再鑑賞">🎬 OP</button>
+                        <span class="stage-bar-progress" id="stageProgressText">制覇: 0 / 5人</span>
                     </div>
-                    <span class="stage-bar-progress" id="stageProgressText">制覇: 0 / 5人（クリックで相手を指名可）</span>
-                </div>
-                <div class="stage-bar" id="stageBar" role="tablist" aria-label="対戦相手の選択">
-                    <button type="button" class="stage-step active" data-stage="0" onclick="selectStage(0)">
-                        <span class="stage-role">先鋒</span>
-                        <span class="stage-name">健太</span>
-                    </button>
-                    <button type="button" class="stage-step" data-stage="1" onclick="selectStage(1)">
-                        <span class="stage-role">次鋒</span>
-                        <span class="stage-name">佐々木</span>
-                    </button>
-                    <button type="button" class="stage-step" data-stage="2" onclick="selectStage(2)">
-                        <span class="stage-role">中堅</span>
-                        <span class="stage-name">鬼塚</span>
-                    </button>
-                    <button type="button" class="stage-step" data-stage="3" onclick="selectStage(3)">
-                        <span class="stage-role">副将</span>
-                        <span class="stage-name">霞</span>
-                    </button>
-                    <button type="button" class="stage-step boss" data-stage="4" onclick="selectStage(4)">
-                        <span class="stage-role">大将</span>
-                        <span class="stage-name">龍禅</span>
-                    </button>
+                    <div class="stage-bar" id="stageBar" role="tablist" aria-label="対戦相手の選択">
+                        <button type="button" class="stage-step active" data-stage="0" onclick="selectStage(0)">
+                            <span class="stage-role">先鋒</span>
+                            <span class="stage-name">健太</span>
+                        </button>
+                        <button type="button" class="stage-step" data-stage="1" onclick="selectStage(1)">
+                            <span class="stage-role">次鋒</span>
+                            <span class="stage-name">佐々木</span>
+                        </button>
+                        <button type="button" class="stage-step" data-stage="2" onclick="selectStage(2)">
+                            <span class="stage-role">中堅</span>
+                            <span class="stage-name">鬼塚</span>
+                        </button>
+                        <button type="button" class="stage-step" data-stage="3" onclick="selectStage(3)">
+                            <span class="stage-role">副将</span>
+                            <span class="stage-name">霞</span>
+                        </button>
+                        <button type="button" class="stage-step boss" data-stage="4" onclick="selectStage(4)">
+                            <span class="stage-role">大将</span>
+                            <span class="stage-name">龍禅</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -173,51 +180,58 @@
                 </div>
 
                 <div class="fighter-card" id="playerCard">
-                    <div class="fighter-card-top-row">
-                        <div class="fighter-card-photo-wrap" id="playerCardPhotoWrap"></div>
-                        <div class="fighter-card-info-col">
-                            <div class="fighter-school" id="playerSchoolText"></div>
-                            <div class="fighter-name">
-                                <span id="playerNameText">あなた</span>
+                    <div class="fighter-card-info-pane">
+                        <div class="fighter-card-top-row">
+                            <div class="fighter-card-photo-wrap" id="playerCardPhotoWrap"></div>
+                            <div class="fighter-card-info-col">
+                                <div class="fighter-school" id="playerSchoolText"></div>
+                                <div class="fighter-name">
+                                    <span id="playerNameText">あなた</span>
+                                </div>
+                                <div class="fighter-subtitle" id="playerTitleBadge">挑戦者・五人掛け</div>
                             </div>
-                            <div class="fighter-subtitle" id="playerTitleBadge">挑戦者・五人掛け</div>
+                            <button type="button" class="btn-card-radar-toggle" onclick="window.KendoGameEngine && window.KendoGameEngine.toggleCardRadar('player')" title="能力レーダーチャート表示切替">📊</button>
+                        </div>
+                        <div class="fighter-hp-meta-row" id="playerHpMetaRow">
+                            <span class="fighter-hp-text" id="playerHpText">HP --/--</span>
+                            <span class="fighter-fatigue-badge" id="playerFatigueBadge" style="display: none;"></span>
+                        </div>
+                        <div class="health-pips" id="playerHealthPips" aria-label="プレイヤー体力ゲージ"></div>
+                        <div class="fighter-meters-compact">
+                            <div class="kiai-row">
+                                <span class="kiai-label" id="playerKiaiText">気合: 0 / 3</span>
+                                <div class="kiai-pips" id="playerKiaiPips">
+                                    <span class="kiai-pip"></span>
+                                    <span class="kiai-pip"></span>
+                                    <span class="kiai-pip"></span>
+                                </div>
+                            </div>
+                            <div class="counter-row" id="playerCounterRow">
+                                <span class="counter-label" id="playerCounterText">見切り: 0 / 3</span>
+                                <div class="counter-pips" id="playerCounterPips">
+                                    <span class="counter-pip"></span>
+                                    <span class="counter-pip"></span>
+                                    <span class="counter-pip"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="fighter-radar-wrap" id="playerRadarWrap">
+                            <div class="fighter-badges-overlay" id="playerBadgesOverlay">
+                                <span class="fighter-grade-badge" id="playerGradeBadge" style="display: none;"></span>
+                                <span class="corner-tag red-tag">赤</span>
+                            </div>
+                            <div class="fighter-radar-box" id="playerRadarBox"></div>
                         </div>
                     </div>
-                    <div class="fighter-hp-meta-row" id="playerHpMetaRow">
-                        <span class="fighter-hp-text" id="playerHpText">HP --/--</span>
-                        <span class="fighter-fatigue-badge" id="playerFatigueBadge" style="display: none;"></span>
-                    </div>
-                    <div class="health-pips" id="playerHealthPips" aria-label="プレイヤー体力ゲージ"></div>
-                    <div class="fighter-radar-wrap" id="playerRadarWrap">
-                        <div class="fighter-badges-overlay" id="playerBadgesOverlay">
-                            <span class="fighter-grade-badge" id="playerGradeBadge" style="display: none;"></span>
-                            <span class="corner-tag red-tag">赤</span>
-                        </div>
-                        <div class="fighter-radar-box" id="playerRadarBox"></div>
-                    </div>
-                    <div class="kiai-row">
-                        <span class="kiai-label" id="playerKiaiText">気合: 0 / 3</span>
-                        <div class="kiai-pips" id="playerKiaiPips">
-                            <span class="kiai-pip"></span>
-                            <span class="kiai-pip"></span>
-                            <span class="kiai-pip"></span>
-                        </div>
-                    </div>
-                    <div class="counter-row" id="playerCounterRow">
-                        <span class="counter-label" id="playerCounterText">見切り: 0 / 3</span>
-                        <div class="counter-pips" id="playerCounterPips">
-                            <span class="counter-pip"></span>
-                            <span class="counter-pip"></span>
-                            <span class="counter-pip"></span>
-                        </div>
-                    </div>
-                    <div class="fighter-sprite-wrapper">
-                        <div class="fighter-speech-bubble player-bubble" id="playerSpeechBubble" style="display: none;">
-                            <span class="speech-bubble-text" id="playerSpeechText"></span>
-                        </div>
-                        <div class="sprite-container" id="playerSpriteBox">
-                            <canvas id="playerCanvas" width="182" height="200"></canvas>
-                            <div class="popup-layer" id="playerPopupLayer"></div>
+                    <div class="fighter-card-stage-pane">
+                        <div class="fighter-sprite-wrapper">
+                            <div class="fighter-speech-bubble player-bubble" id="playerSpeechBubble" style="display: none;">
+                                <span class="speech-bubble-text" id="playerSpeechText"></span>
+                            </div>
+                            <div class="sprite-container" id="playerSpriteBox">
+                                <canvas id="playerCanvas" width="182" height="200"></canvas>
+                                <div class="popup-layer" id="playerPopupLayer"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -264,51 +278,58 @@
             </div>
 
             <div class="fighter-card" id="enemyCard">
-                <div class="fighter-card-top-row">
-                    <div class="fighter-card-photo-wrap" id="enemyCardPhotoWrap"></div>
-                    <div class="fighter-card-info-col">
-                        <div class="fighter-school" id="enemySchoolText"></div>
-                        <div class="fighter-name">
-                            <span id="enemyNameText">門下生・健太</span>
+                <div class="fighter-card-stage-pane">
+                    <div class="fighter-sprite-wrapper">
+                        <div class="fighter-speech-bubble enemy-bubble" id="enemySpeechBubble" style="display: none;">
+                            <span class="speech-bubble-text" id="enemySpeechText"></span>
                         </div>
-                        <div class="fighter-subtitle" id="enemyTitleBadge">先鋒・初段（素直な面打ち）</div>
+                        <div class="sprite-container" id="enemySpriteBox">
+                            <canvas id="enemyCanvas" width="182" height="200"></canvas>
+                            <div class="popup-layer" id="enemyPopupLayer"></div>
+                        </div>
                     </div>
                 </div>
-                <div class="fighter-hp-meta-row" id="enemyHpMetaRow">
-                    <span class="fighter-hp-text" id="enemyHpText">HP --/--</span>
-                    <span class="fighter-fatigue-badge" id="enemyFatigueBadge" style="display: none;"></span>
-                </div>
-                <div class="health-pips" id="enemyHealthPips" aria-label="相手体力ゲージ"></div>
-                <div class="fighter-radar-wrap" id="enemyRadarWrap">
-                    <div class="fighter-badges-overlay" id="enemyBadgesOverlay">
-                        <span class="fighter-grade-badge" id="enemyGradeBadge" style="display: none;"></span>
-                        <span class="corner-tag white-tag">白</span>
+                <div class="fighter-card-info-pane">
+                    <div class="fighter-card-top-row">
+                        <div class="fighter-card-photo-wrap" id="enemyCardPhotoWrap"></div>
+                        <div class="fighter-card-info-col">
+                            <div class="fighter-school" id="enemySchoolText"></div>
+                            <div class="fighter-name">
+                                <span id="enemyNameText">門下生・健太</span>
+                            </div>
+                            <div class="fighter-subtitle" id="enemyTitleBadge">先鋒・初段（素直な面打ち）</div>
+                        </div>
+                        <button type="button" class="btn-card-radar-toggle" onclick="window.KendoGameEngine && window.KendoGameEngine.toggleCardRadar('enemy')" title="能力レーダーチャート表示切替">📊</button>
                     </div>
-                    <div class="fighter-radar-box" id="enemyRadarBox"></div>
-                </div>
-                <div class="kiai-row">
-                    <span class="kiai-label" id="enemyKiaiText">気合: 0 / 3</span>
-                    <div class="kiai-pips" id="enemyKiaiPips">
-                        <span class="kiai-pip"></span>
-                        <span class="kiai-pip"></span>
-                        <span class="kiai-pip"></span>
+                    <div class="fighter-hp-meta-row" id="enemyHpMetaRow">
+                        <span class="fighter-hp-text" id="enemyHpText">HP --/--</span>
+                        <span class="fighter-fatigue-badge" id="enemyFatigueBadge" style="display: none;"></span>
                     </div>
-                </div>
-                <div class="counter-row" id="enemyCounterRow">
-                    <span class="counter-label" id="enemyCounterText">見切り: 0 / 3</span>
-                    <div class="counter-pips" id="enemyCounterPips">
-                        <span class="counter-pip"></span>
-                        <span class="counter-pip"></span>
-                        <span class="counter-pip"></span>
+                    <div class="health-pips" id="enemyHealthPips" aria-label="相手体力ゲージ"></div>
+                    <div class="fighter-meters-compact">
+                        <div class="kiai-row">
+                            <span class="kiai-label" id="enemyKiaiText">気合: 0 / 3</span>
+                            <div class="kiai-pips" id="enemyKiaiPips">
+                                <span class="kiai-pip"></span>
+                                <span class="kiai-pip"></span>
+                                <span class="kiai-pip"></span>
+                            </div>
+                        </div>
+                        <div class="counter-row" id="enemyCounterRow">
+                            <span class="counter-label" id="enemyCounterText">見切り: 0 / 3</span>
+                            <div class="counter-pips" id="enemyCounterPips">
+                                <span class="counter-pip"></span>
+                                <span class="counter-pip"></span>
+                                <span class="counter-pip"></span>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div class="fighter-sprite-wrapper">
-                    <div class="fighter-speech-bubble enemy-bubble" id="enemySpeechBubble" style="display: none;">
-                        <span class="speech-bubble-text" id="enemySpeechText"></span>
-                    </div>
-                    <div class="sprite-container" id="enemySpriteBox">
-                        <canvas id="enemyCanvas" width="182" height="200"></canvas>
-                        <div class="popup-layer" id="enemyPopupLayer"></div>
+                    <div class="fighter-radar-wrap" id="enemyRadarWrap">
+                        <div class="fighter-badges-overlay" id="enemyBadgesOverlay">
+                            <span class="fighter-grade-badge" id="enemyGradeBadge" style="display: none;"></span>
+                            <span class="corner-tag white-tag">白</span>
+                        </div>
+                        <div class="fighter-radar-box" id="enemyRadarBox"></div>
                     </div>
                 </div>
             </div>
@@ -355,32 +376,25 @@
 
             <div class="actions">
                 <button id="btnStartMatch" class="start-btn" onclick="startMatchCeremony()">🙇 礼をして試合開始</button>
-                <div class="attack-btn-grid" id="attackBtnGrid">
-                    <button id="btnMen" class="btn-attack" onclick="playRound('面')" style="display: none;">⚔️ 面</button>
-                    <button id="btnKote" class="btn-attack" onclick="playRound('小手')" style="display: none;">⚔️ 小手</button>
-                    <button id="btnDo" class="btn-attack" onclick="playRound('胴')" style="display: none;">⚔️ 胴</button>
-                    <button id="btnTsuki" class="btn-attack" onclick="playRound('突き')" style="display: none;">⚡ 突き</button>
+                <div class="actions-combat-row">
+                    <div class="attack-btn-grid" id="attackBtnGrid">
+                        <button id="btnMen" class="btn-attack" onclick="playRound('面')" style="display: none;">⚔️ 面</button>
+                        <button id="btnKote" class="btn-attack" onclick="playRound('小手')" style="display: none;">⚔️ 小手</button>
+                        <button id="btnDo" class="btn-attack" onclick="playRound('胴')" style="display: none;">⚔️ 胴</button>
+                        <button id="btnTsuki" class="btn-attack" onclick="playRound('突き')" style="display: none;">⚡ 突き</button>
+                    </div>
+                    <div class="tactical-btn-grid" id="tacticalBtnGrid">
+                        <button id="btnDefend" class="secondary" onclick="playRound('防御')" style="display: none;">🛡️ 防御・気合</button>
+                        <button id="btnBreak" class="tactical" onclick="playRound('崩し')" style="display: none;">💥 崩し</button>
+                        <button id="btnSpecial" class="special-btn" onclick="playRound('必殺')" style="display: none;" disabled>
+                            🔥 必殺技 (気合3)
+                        </button>
+                    </div>
                 </div>
-                <div class="tactical-btn-grid" id="tacticalBtnGrid">
-                    <button id="btnDefend" class="secondary" onclick="playRound('防御')" style="display: none;">🛡️ 防御・気合</button>
-                    <button id="btnBreak" class="tactical" onclick="playRound('崩し')" style="display: none;">💥 崩し</button>
-                </div>
-                <button id="btnSpecial" class="special-btn" onclick="playRound('必殺')" style="display: none;" disabled>
-                    🔥 必殺技 (気合3)
-                </button>
-                <button id="btnNextStage" class="next-btn" onclick="advanceStage()" style="display: none;">⏭️ 次の相手へ進む</button>
-                <button id="btnReturnToClub" class="next-btn club-return-btn" onclick="window.KendoGameEngine.returnFromCombatToClub()" style="display: none;">🥋 大会画面へ戻る</button>
-                <button id="btnReset" class="reset-btn" onclick="resetGame()" style="display: none;">🔄 もう一度</button>
-            </div>
-            <div class="footer-guide">
-                <p>技パラメータ対決・気合闘気・固有の必殺技で一本を奪え！</p>
-                <div class="rule-pills">
-                    <span class="rule-pill">⚔️ 4打突理合：面 ＞ 小手 ＞ 胴 ＞ 突き ＞ 面（相性＋パラメータ対決）</span>
-                    <span class="rule-pill">⚡ 気合闘気：気合1で判定+5 / 気合2で与ダメ+1・被ダメ-1 / 気合3で与ダメ特大・不動心</span>
-                    <span class="rule-pill">🔥 固有必殺技：技術修得で覚醒！気合3で無敵・防御貫通の一撃（未覚醒時は気合一閃）</span>
-                    <span class="rule-pill">🛡️ 防御・気合：打突を防ぎ次ターン「応じ技(2ダメ)」。互いに使うと気合+1！</span>
-                    <span class="rule-pill">💥 崩し：防御を破る（打突には負ける・成功時に掛け声）</span>
-                    <span class="rule-pill">🎋 構え切替：中段(面/突き防でHP回復・全技+3) / 上段(面2ダメ・防不可) / 下段(小手/胴防でHP回復・対面抜き胴2ダメ)</span>
+                <div class="actions-post-row">
+                    <button id="btnNextStage" class="next-btn" onclick="advanceStage()" style="display: none;">⏭️ 次の相手へ進む</button>
+                    <button id="btnReturnToClub" class="next-btn club-return-btn" onclick="window.KendoGameEngine.returnFromCombatToClub()" style="display: none;">🥋 大会画面へ戻る</button>
+                    <button id="btnReset" class="reset-btn" onclick="resetGame()" style="display: none;">🔄 もう一度</button>
                 </div>
             </div>
         </div>
@@ -449,6 +463,40 @@
     <!-- 📇 生徒手帳・身分証明書モーダル -->
     <div id="studentHandbookModal" class="student-handbook-modal" style="display: none;" onclick="if(event.target===this) window.FaceGenerator.closeHandbookModal()">
         <!-- FaceGenerator.showHandbookModal により動的挿入 -->
+    </div>
+
+    <!-- ❓ バトルルール解説モーダル -->
+    <div id="battleRuleModal" class="info-modal-backdrop" style="display: none;" onclick="if(event.target===this) window.KendoGameEngine && window.KendoGameEngine.closeBattleRuleModal()">
+        <div class="info-modal-card" onclick="event.stopPropagation()">
+            <div class="info-modal-header">
+                <h3>⚔️ 一本勝負バトル・ルールガイド</h3>
+                <button type="button" class="btn-info-modal-close" onclick="window.KendoGameEngine && window.KendoGameEngine.closeBattleRuleModal()">✕</button>
+            </div>
+            <div class="info-modal-body">
+                <p class="info-modal-lead">技パラメータ対決・気合闘気・固有の必殺技で一本を奪え！</p>
+                <div class="rule-pills">
+                    <span class="rule-pill">⚔️ 4打突理合：面 ＞ 小手 ＞ 胴 ＞ 突き ＞ 面（相性＋パラメータ対決）</span>
+                    <span class="rule-pill">⚡ 気合闘気：気合1で判定+5 / 気合2で与ダメ+1・被ダメ-1 / 気合3で与ダメ特大・不動心</span>
+                    <span class="rule-pill">🔥 固有必殺技：技術修得で覚醒！気合3で無敵・防御貫通の一撃（未覚醒時は気合一閃）</span>
+                    <span class="rule-pill">🛡️ 防御・気合：打突を防ぎ次ターン「応じ技(2ダメ)」。互いに使うと気合+1！</span>
+                    <span class="rule-pill">💥 崩し：防御を破る（打突には負ける・成功時に掛け声）</span>
+                    <span class="rule-pill">🎋 構え切替：中段(面/突き防でHP回復・全技+3) / 上段(面2ダメ・防不可) / 下段(小手/胴防でHP回復・対面抜き胴2ダメ)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 📜 全国制覇モード：部活動日誌・管理モーダル -->
+    <div id="clubLogModal" class="info-modal-backdrop" style="display: none;" onclick="if(event.target===this) window.KendoClub && window.KendoClub.closeClubLogModal()">
+        <div class="info-modal-card" onclick="event.stopPropagation()">
+            <div class="info-modal-header">
+                <h3>📜 部活動日誌 ＆ データ管理</h3>
+                <button type="button" class="btn-info-modal-close" onclick="window.KendoClub && window.KendoClub.closeClubLogModal()">✕</button>
+            </div>
+            <div class="info-modal-body" id="clubLogModalBody">
+                <!-- KendoClub.openClubLogModal により動的挿入 -->
+            </div>
+        </div>
     </div>
 
     <script src="js/bgm.js"></script>

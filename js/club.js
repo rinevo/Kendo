@@ -4834,22 +4834,54 @@
         updateAllMemberMotionBadges();
     }
 
-    function renderMiniCharaFrame(timeNow) {
+    let miniCharaCanvasCache = [];
+    let cachedMemberGridElem = null;
+    let lastMiniCharaDrawTime = 0;
+
+    function rebuildMiniCharaCache() {
+        cachedMemberGridElem = document.querySelector('.club-members-grid');
+        const canvases = document.querySelectorAll('.member-mini-canvas');
+        miniCharaCanvasCache = [];
+        canvases.forEach((canvas) => {
+            const memId = canvas.getAttribute('data-member-id');
+            const m = ClubState.members.find((item) => item.id === memId);
+            if (m) {
+                miniCharaCanvasCache.push({ canvas, member: m });
+            }
+        });
+    }
+
+    function renderMiniCharaFrame(timeNow, forceDraw = false) {
         if (!window.KendoGameEngine || !window.KendoGameEngine.renderMiniFighter) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
         const container = document.getElementById('clubModeView');
-        if (!container || container.style.display === 'none' || ClubState.viewPhase === 'match_sim') {
+        const miniCharaPhases = ['dashboard', 'captain_select', 'order_editor'];
+        if (!container || container.style.display === 'none' || !miniCharaPhases.includes(ClubState.viewPhase)) {
+            return;
+        }
+        // スマホで「稽古・特訓」タブ表示中は部員カードが非表示なので描画スキップ
+        if (ClubState.viewPhase === 'dashboard' && typeof window !== 'undefined' && window.innerWidth <= 768 && ClubState.dashboardMobileTab === 'training') {
             return;
         }
 
-        const canvases = document.querySelectorAll('.member-mini-canvas');
-        if (!canvases || !canvases.length) return;
-
-        if (!clubAnimStartTime) clubAnimStartTime = timeNow || 0;
-        const totalElapsedSec = ((timeNow || 0) - clubAnimStartTime) / 1000;
-
+        const now = timeNow || (typeof performance !== 'undefined' ? performance.now() : Date.now());
         const isExecuting = ClubState.isPracticeExecuting && ClubState.executingPracticeMotion;
+        const minIntervalMs = isExecuting ? 33 : 50; // 稽古実行中30fps / 通常待機20fps
+        if (!forceDraw && (now - lastMiniCharaDrawTime) < minIntervalMs) {
+            return;
+        }
+        lastMiniCharaDrawTime = now;
+
+        if (!miniCharaCanvasCache.length) {
+            rebuildMiniCharaCache();
+            if (!miniCharaCanvasCache.length) return;
+        }
+
+        if (!clubAnimStartTime) clubAnimStartTime = now;
+        const totalElapsedSec = (now - clubAnimStartTime) / 1000;
+
         const practiceElapsedSec = isExecuting
-            ? Math.max(0, ((timeNow || 0) - (ClubState.practiceExecutionStartTime || timeNow || 0)) / 1000)
+            ? Math.max(0, (now - (ClubState.practiceExecutionStartTime || now)) / 1000)
             : 0;
 
         // 座禅・休養：1回のアニメーション（座禅約2.0秒、休養約2.4秒）が完了した瞬間にバッジも得意構え待機へ更新
@@ -4861,27 +4893,34 @@
             }
         }
 
-        canvases.forEach((canvas, index) => {
-            const memId = canvas.getAttribute('data-member-id');
-            const m = ClubState.members.find((item) => item.id === memId);
-            if (!m) return;
+        const gridRect = cachedMemberGridElem ? cachedMemberGridElem.getBoundingClientRect() : null;
+
+        for (let index = 0; index < miniCharaCanvasCache.length; index++) {
+            const entry = miniCharaCanvasCache[index];
+            const canvas = entry.canvas;
+            const m = entry.member;
+            if (!canvas || !canvas.isConnected) continue;
+
+            // 横スクロール領域の画面外にあるカードは描画をスキップ（forceDraw時は初回描画のため描画）
+            if (!forceDraw && gridRect && gridRect.width > 0) {
+                const rect = canvas.getBoundingClientRect();
+                if (rect.right < gridRect.left - 40 || rect.left > gridRect.right + 40) {
+                    continue;
+                }
+            }
 
             // 各部員のアクティブモーション（特別指導時は主将＆指名部員のみ攻撃、他は待機）
-            const memberMotion = getMemberActiveMotion(m, timeNow);
+            const memberMotion = getMemberActiveMotion(m, now);
 
-            // 位相計算：
-            // 練習メニューをクリックしたときは、得意な構えを表示した状態 (t=0) からアニメーションを開始する
             let memberPhase;
             if (isExecuting && memberMotion) {
                 if (memberMotion.startsWith('attack_')) {
-                    // 各技1.5秒周期：前半 (0〜1.5s) は 0〜1.5s、後半 (1.5〜3.0s) も 0 から開始してダイナミックに打ち込む
                     const subSec = practiceElapsedSec % 1.5;
                     memberPhase = subSec * Math.PI * 2;
                 } else {
                     memberPhase = practiceElapsedSec * Math.PI * 2;
                 }
             } else {
-                // 待機中（得意構えでの呼吸・すり足待機）
                 memberPhase = totalElapsedSec * 3.5 + index * 0.85;
             }
 
@@ -4894,13 +4933,13 @@
                 practiceElapsedSec: practiceElapsedSec,
                 phase: memberPhase,
             });
-        });
+        }
     }
 
     function startClubMiniCharaLoop() {
         if (clubAnimationFrameId) return;
         const loop = (timestamp) => {
-            renderMiniCharaFrame(timestamp);
+            renderMiniCharaFrame(timestamp, false);
             clubAnimationFrameId = requestAnimationFrame(loop);
         };
         clubAnimationFrameId = requestAnimationFrame(loop);
@@ -4914,7 +4953,8 @@
     }
 
     function drawAllMemberMiniCanvases() {
-        renderMiniCharaFrame(typeof window !== 'undefined' && window.performance && window.performance.now ? window.performance.now() : Date.now());
+        rebuildMiniCharaCache();
+        renderMiniCharaFrame(typeof window !== 'undefined' && window.performance && window.performance.now ? window.performance.now() : Date.now(), true);
     }
 
     function clearMobilePortal() {
@@ -5505,14 +5545,21 @@
                         ` : ''}
                     </div>
                     <div class="member-card-bottom">
-                        <div class="member-radar-wrap">
-                            ${generateRadarChartSvg(m, 160, 135)}
+                        <div class="member-visual-row">
+                            <div class="member-radar-wrap">
+                                ${generateRadarChartSvg(m, 124, 106)}
+                            </div>
+                            <div class="member-mini-chara-wrap">
+                                <div class="mini-chara-canvas-box">
+                                    <canvas class="member-mini-canvas" data-member-id="${m.id}" width="91" height="100"></canvas>
+                                </div>
+                            </div>
                         </div>
                         <div class="member-stats-summary-row">
                             <span class="stat-summary-tag">構え: ${m.favStance === 'jodan' ? '上段' : m.favStance === 'waki' ? '下段' : '中段'}</span>
                             <span class="stat-summary-tag">戦力: ${Math.round(getMemberCombatPower(m))}</span>
                         </div>
-                        <div class="member-special-tech-row" style="margin: 4px 0 6px 0; text-align: center;">
+                        <div class="member-special-tech-row">
                             ${getMemberSpecialTechBadgeHtml(m)}
                         </div>
                         <div class="member-fatigue-row">
@@ -5529,11 +5576,6 @@
                             </div>
                         </div>
                         ${renderMemberPracticeSelectorHtml(m)}
-                        <div class="member-mini-chara-wrap">
-                            <div class="mini-chara-canvas-box">
-                                <canvas class="member-mini-canvas" data-member-id="${m.id}" width="91" height="100"></canvas>
-                            </div>
-                        </div>
                     </div>
                 </div>
             `;
@@ -5572,14 +5614,21 @@
                         ` : ''}
                     </div>
                     <div class="member-card-bottom">
-                        <div class="member-radar-wrap">
-                            ${generateRadarChartSvg(m, 160, 135)}
+                        <div class="member-visual-row">
+                            <div class="member-radar-wrap">
+                                ${generateRadarChartSvg(m, 124, 106)}
+                            </div>
+                            <div class="member-mini-chara-wrap">
+                                <div class="mini-chara-canvas-box">
+                                    <canvas class="member-mini-canvas" data-member-id="${m.id}" width="91" height="100"></canvas>
+                                </div>
+                            </div>
                         </div>
                         <div class="member-stats-summary-row">
                             <span class="stat-summary-tag">構え: ${m.favStance === 'jodan' ? '上段' : m.favStance === 'waki' ? '下段' : '中段'}</span>
                             <span class="stat-summary-tag">戦力: ${Math.round(getMemberCombatPower(m))}</span>
                         </div>
-                        <div class="member-special-tech-row" style="margin: 4px 0 6px 0; text-align: center;">
+                        <div class="member-special-tech-row">
                             ${getMemberSpecialTechBadgeHtml(m)}
                         </div>
                         <div class="member-fatigue-row">
@@ -5596,11 +5645,6 @@
                             </div>
                         </div>
                         ${renderMemberPracticeSelectorHtml(m)}
-                        <div class="member-mini-chara-wrap">
-                            <div class="mini-chara-canvas-box">
-                                <canvas class="member-mini-canvas" data-member-id="${m.id}" width="91" height="100"></canvas>
-                            </div>
-                        </div>
                     </div>
                 </div>
             `;
@@ -5665,8 +5709,10 @@
             </div>
         ` : '';
 
+        const activeDashTab = ClubState.dashboardMobileTab || 'members';
+
         container.innerHTML = `
-            <div class="club-dashboard">
+            <div class="club-dashboard" data-mobile-tab="${activeDashTab}">
                 <div class="club-sticky-header">
                     <div class="club-top-bar">
                         <div class="club-title-group">
@@ -5677,8 +5723,14 @@
                             <div class="club-week-badge">
                                 <span class="week-num">${ClubState.year}年目 ${ClubState.month}月 ${ClubState.week}週</span>
                             </div>
-                            <button type="button" class="btn-view-history" onclick="window.KendoClub.openHistoryScreen()">
-                                🏆 歴代戦績
+                            <button type="button" class="btn-edit-order btn-header-compact" onclick="window.KendoClub.openOrderEditor()" title="出場オーダーと控え部員を編成">
+                                🔄 オーダー
+                            </button>
+                            <button type="button" class="btn-view-history btn-header-compact" onclick="window.KendoClub.openHistoryScreen()" title="歴代戦績・トロフィーを見る">
+                                🏆 戦績
+                            </button>
+                            <button type="button" class="btn-view-log btn-header-compact" onclick="window.KendoClub.openClubLogModal()" title="部活動日誌・データ管理を開く">
+                                📜 日誌
                             </button>
                         </div>
                     </div>
@@ -5692,37 +5744,42 @@
                     <div class="shortage-notice-banner">
                         <span class="snb-icon">⚠️</span>
                         <div class="snb-body">
-                            <strong>【部員不足警告】 現在の部員数は ${memberCount}名 です</strong>
-                            <p>大会（団体戦）に出場するには最低5名の部員が必要です（あと <strong>${5 - memberCount}名</strong> 不足）。他部から掛け持ちの助っ人を勧誘してメンバーを揃えられます。</p>
+                            <strong>【部員不足警告】 現在の部員数は ${memberCount}名 です（あと ${5 - memberCount}名 不足）</strong>
                         </div>
                         <button type="button" class="btn-recruit-dual" onclick="window.KendoClub.recruitDualClubMember()">
-                            🏃 他部から助っ人を勧誘する（現在${memberCount}/5名）
+                            🏃 助っ人を勧誘（${memberCount}/5名）
                         </button>
                     </div>
                 ` : ''}
 
-                <div class="section-title-wrap">
-                    <div class="section-title-left">
-                        <h3>👥 出場オーダー ＆ 控え部員</h3>
-                        <span class="scroll-hint-pill">👈 横スクロールで全選手を表示 👉</span>
-                        <div class="order-scroll-controls">
-                            <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(-280)" title="左へスクロール">◀</button>
-                            <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(280)" title="右へスクロール">▶</button>
-                        </div>
-                    </div>
-                    <button type="button" class="btn-edit-order" onclick="window.KendoClub.openOrderEditor()">
-                        🔄 オーダー編成を変更する
-                    </button>
+                <div class="club-mobile-tabs" role="tablist">
+                    <button type="button" class="club-mobile-tab ${activeDashTab === 'members' ? 'active' : ''}" onclick="window.KendoClub.setDashboardMobileTab('members')">👥 部員一覧</button>
+                    <button type="button" class="club-mobile-tab ${activeDashTab === 'training' ? 'active' : ''}" onclick="window.KendoClub.setDashboardMobileTab('training')">🎋 稽古・特訓</button>
                 </div>
 
-                <div class="club-members-grid">
-                    ${benchMembers.length ? benchCardsHtml : emptyBenchCardHtml}
-                    <div class="order-scroll-divider" title="ここから出場オーダー（先鋒〜大将）">
-                        <span class="divider-line"></span>
-                        <span class="divider-text">出場オーダー ➔</span>
-                        <span class="divider-line"></span>
+                <div class="club-members-section">
+                    <div class="section-title-wrap">
+                        <div class="section-title-left">
+                            <h3>👥 出場オーダー ＆ 控え部員</h3>
+                            <div class="order-scroll-controls">
+                                <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(-280)" title="左へスクロール">◀</button>
+                                <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(280)" title="右へスクロール">▶</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-edit-order btn-inline-order" onclick="window.KendoClub.openOrderEditor()">
+                            🔄 オーダー編成
+                        </button>
                     </div>
-                    ${memberCardsHtml}
+
+                    <div class="club-members-grid">
+                        ${benchMembers.length ? benchCardsHtml : emptyBenchCardHtml}
+                        <div class="order-scroll-divider" title="ここから出場オーダー（先鋒〜大将）">
+                            <span class="divider-line"></span>
+                            <span class="divider-text">出場オーダー ➔</span>
+                            <span class="divider-line"></span>
+                        </div>
+                        ${memberCardsHtml}
+                    </div>
                 </div>
 
                 ${isTournamentWeek ? `
@@ -5732,48 +5789,48 @@
                                 <span class="guide-badge-icon">🔥</span>
                                 <h3>今週は公式大会の決戦週です！</h3>
                             </div>
-                            <p class="guide-desc">大会週は通常の道場稽古を休止し、持てる力をすべて発揮して公式大会へ挑みます。<br>画面上部の出陣バナー、または下のボタンから開会式・本戦へ出陣しましょう！</p>
+                            <p class="guide-desc">大会週は通常稽古を休止し、公式大会へ挑みます。下のボタンから出陣しましょう！</p>
                             <button type="button" class="btn-tourney-direct-launch pulse-gold" onclick="window.KendoClub.startTournamentMatch()">
                                 ${ClubState.month === 6 ? '⚔️ 個人予選に出陣する！（開会式へ）' : ClubState.month === 8 ? '🏆 全国高校総体に出陣する！（開会式へ）' : ClubState.month === 12 ? '⚔️ 地区予選に出陣する！（開会式へ）' : '🏆 全国高校選抜に出陣する！（開会式へ）'}
                             </button>
                         </div>
                     </div>
                 ` : `
-                    <div class="training-section-wrap">
+                    <div class="training-section-wrap training-cockpit-grid">
                         <div class="practice-control-header">
-                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 4px;">
-                                <h3 style="margin: 0;">🎋 今週の稽古（部員毎の個別設定 ＆ 一括指示）</h3>
+                            <div class="practice-top-action-row">
+                                <h3>🎋 今週の稽古</h3>
                                 <button type="button" class="btn-execute-all-practice pulse-gold" onclick="window.KendoClub.onSelectPractice('individual')" title="部員カードで設定した各自の担当稽古を一斉に開始します">
-                                    🥋 各自の個別稽古を一斉開始！（1週進行）
+                                    🥋 個別稽古を一斉開始！（1週進行）
                                 </button>
                             </div>
                             <div class="quick-assign-bar">
-                                <span class="quick-assign-label">⚡ 一括指示:</span>
+                                <span class="quick-assign-label">⚡ 一括:</span>
                                 <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('suburi')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('suburi')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="全部員の担当稽古を【素振り】に一括設定">⚔️ 全員素振り</button>
+                                        title="全部員の担当稽古を【素振り】に一括設定">⚔️ 素振り</button>
                                 <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('basics')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('basics')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="全部員の担当稽古を【すり足】に一括設定">🏃 全員すり足</button>
+                                        title="全部員の担当稽古を【すり足】に一括設定">🏃 すり足</button>
                                 <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('kakari')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('kakari')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="全部員の担当稽古を【掛かり】に一括設定">🔥 全員掛かり</button>
+                                        title="全部員の担当稽古を【掛かり】に一括設定">🔥 掛かり</button>
                                 <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('zazen')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('zazen')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="全部員の担当稽古を【座禅】に一括設定">🧘 全員座禅</button>
+                                        title="全部員の担当稽古を【座禅】に一括設定">🧘 座禅</button>
                                 <button type="button" class="btn-quick-assign is-rest" 
                                         onclick="window.KendoClub.setFatiguedMembersRest(60)" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('fatigued_rest')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="疲労度60%以上の部員を一括で【休養】に設定">🍵 疲労者(60%↑)休養</button>
+                                        title="疲労度60%以上の部員を一括で【休養】に設定">🍵 疲労者休養</button>
                                 <button type="button" class="btn-quick-assign is-rest" 
                                         onclick="window.KendoClub.setAllMembersPractice('rest')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('rest')" 
@@ -5783,8 +5840,8 @@
                             <div id="quickAssignHelpBox" class="quick-assign-help-box">
                                 <span class="help-box-icon">💡</span>
                                 <div class="help-box-body">
-                                    <strong id="quickAssignHelpTitle" class="help-box-title">💡 稽古案内</strong>
-                                    <span id="quickAssignHelpDesc" class="help-box-desc">各ボタンにマウスを合わせると稽古内容・効果が表示されます（クリックで全員に一括設定）</span>
+                                    <strong id="quickAssignHelpTitle" class="help-box-title">稽古案内</strong>
+                                    <span id="quickAssignHelpDesc" class="help-box-desc">各ボタンにマウスを合わせると効果を表示（クリックで一括設定）</span>
                                 </div>
                             </div>
                         </div>
@@ -5792,10 +5849,9 @@
                         <div class="special-training-box">
                             <div class="special-header">
                                 <span class="special-icon">🤝</span>
-                                <strong>主将によるマンツーマン特別指導</strong>
-                                ${isCaptainAutoUnlocked() ? '<span class="champion-badge" style="margin-left: auto; font-size: 0.72rem; padding: 2px 8px;">👑 主将自動化対応</span>' : ''}
+                                <strong>主将マンツーマン特訓</strong>
+                                ${isCaptainAutoUnlocked() ? '<span class="champion-badge" style="margin-left: auto; font-size: 0.68rem; padding: 1px 6px;">👑 自動化可</span>' : ''}
                             </div>
-                            <p class="special-desc">あなたが直接仲間を指名して重点指導。対象部員の全能力と技が大幅に伸びます。</p>
                             <div class="special-actions">
                                 <select id="selSpecialTarget" class="sel-target-member" onchange="window.KendoClub.onChangeSpecialTarget(this.value)">
                                     ${teammateOptions || '<option value="">指導対象の部員がいません</option>'}
@@ -5812,38 +5868,26 @@
                                                 class="btn-special-spectate pulse-btn" 
                                                 onclick="window.KendoClub.onSpecialPractice('spectate')"
                                                 title="主将もAIが操作し、リアルタイム試合画面で立ち合いを観戦します">
-                                            👀 自動観戦
+                                            👀 観戦
                                         </button>
                                         <button type="button" 
                                                 class="btn-special-instant" 
                                                 onclick="window.KendoClub.onSpecialPractice('instant')"
                                                 title="試合画面をスキップし、即座にシミュレート判定して結果を反映します">
-                                            ⚡ 即時判定
+                                            ⚡ 即時
                                         </button>
                                     </div>
                                 ` : `
                                     <button type="button" 
                                             class="btn-special-practice" 
                                             onclick="window.KendoClub.onSpecialPractice('manual')">
-                                        🥋 指名して特訓開始！
+                                        🥋 指名特訓開始！
                                     </button>
                                 `}
                             </div>
                         </div>
                     </div>
                 `}
-
-                <div class="club-log-box">
-                    <h4>📜 部活動日誌</h4>
-                    <ul class="club-log-list">
-                        ${logHtml}
-                    </ul>
-                    <div class="reset-data-wrap">
-                        <button type="button" class="btn-club-reset" onclick="window.KendoClub.confirmReset()">
-                            🗑️ データをリセットして最初から
-                        </button>
-                    </div>
-                </div>
 
                 <!-- スマートフォン・小型端末向け 常時固定クイック稽古ボトムバー -->
                 <div id="quickSpecialOverlay" class="quick-special-overlay" style="display: none;" onclick="window.KendoClub.toggleQuickSpecialPopup(false)"></div>
@@ -6089,7 +6133,7 @@
                         </div>
                     </div>
                     <div class="order-radar-wrap">
-                        ${generateRadarChartSvg(m, 180, 164)}
+                        ${generateRadarChartSvg(m, 112, 98)}
                     </div>
                     <div class="order-mini-chara-wrap">
                         <canvas class="member-mini-canvas" data-member-id="${m.id}" width="91" height="100"></canvas>
@@ -6131,7 +6175,7 @@
                         </div>
                     </div>
                     <div class="order-radar-wrap">
-                        ${generateRadarChartSvg(b, 160, 146)}
+                        ${generateRadarChartSvg(b, 108, 94)}
                     </div>
                     <div class="order-mini-chara-wrap">
                         <canvas class="member-mini-canvas" data-member-id="${b.id}" width="91" height="100"></canvas>
@@ -6154,34 +6198,43 @@
             </div>
         `;
 
+        const activeOrderTab = ClubState.orderMobileTab || 'order';
+
         container.innerHTML = `
-            <div class="order-editor-view">
+            <div class="order-editor-view" data-mobile-tab="${activeOrderTab}">
                 <div class="order-editor-header">
-                    <h3>🔄 オーダー編成（打順の変更・控え部員の起用）</h3>
-                    <p>矢印ボタンで順序の入れ替え、または選択メニューや控え一覧からポジションへ選手を配置・交代できます。</p>
-                </div>
-
-                <div class="order-section-title">
-                    <h4>⚔️ 出場オーダー（先鋒〜大将）</h4>
-                </div>
-                <div class="order-list-wrap">
-                    ${orderHtml}
-                </div>
-
-                <div class="order-bench-section">
-                    <div class="order-bench-header">
-                        <h4>👥 控え部員 (${benchMembers.length}名)</h4>
-                        <p>ボタンを押すと、そのポジションの選手と入れ替わってオーダーに入ります。</p>
+                    <div class="order-editor-title-col">
+                        <h3>🔄 オーダー編成（打順変更・控え起用）</h3>
+                        <p>矢印で順序入替、選択メニューや控えから交代できます。</p>
                     </div>
-                    <div class="order-bench-grid">
-                        ${benchCardsHtml}
-                    </div>
-                </div>
-
-                <div class="order-actions">
                     <button type="button" class="btn-order-done" onclick="window.KendoClub.closeOrderEditor()">
-                        ✅ オーダー決定（ダッシュボードへ戻る）
+                        ✅ オーダー決定（戻る）
                     </button>
+                </div>
+
+                <div class="order-mobile-tabs" role="tablist">
+                    <button type="button" class="club-mobile-tab ${activeOrderTab === 'order' ? 'active' : ''}" onclick="window.KendoClub.setOrderMobileTab('order')">⚔️ 出場オーダー (5)</button>
+                    <button type="button" class="club-mobile-tab ${activeOrderTab === 'bench' ? 'active' : ''}" onclick="window.KendoClub.setOrderMobileTab('bench')">👥 控え部員 (${benchMembers.length})</button>
+                </div>
+
+                <div class="order-editor-columns">
+                    <div class="order-main-col">
+                        <div class="order-section-title">
+                            <h4>⚔️ 出場オーダー（先鋒〜大将）</h4>
+                        </div>
+                        <div class="order-list-wrap">
+                            ${orderHtml}
+                        </div>
+                    </div>
+
+                    <div class="order-bench-section">
+                        <div class="order-bench-header">
+                            <h4>👥 控え部員 (${benchMembers.length}名)</h4>
+                        </div>
+                        <div class="order-bench-grid">
+                            ${benchCardsHtml}
+                        </div>
+                    </div>
                 </div>
             </div>
         `;
@@ -6626,8 +6679,10 @@
             tourneyClass = 'bg-national';
         }
 
+        const activeSimTab = ClubState.matchSimMobileTab || 'board';
+
         container.innerHTML = `
-            <div class="match-simulator-view ${tourneyClass} ${isIndividual ? 'individual-mode-sim' : ''}">
+            <div class="match-simulator-view ${tourneyClass} ${isIndividual ? 'individual-mode-sim' : ''}" data-mobile-tab="${activeSimTab}">
                 <div class="match-sim-header">
                     <div class="match-round-title">${match.title} — ${boutsData.roundName}</div>
                     ${!isIndividual ? `
@@ -6641,15 +6696,25 @@
 
                 ${bracketHtml}
 
-                ${mainContentHtml}
+                <div class="match-sim-mobile-tabs" role="tablist">
+                    <button type="button" class="club-mobile-tab ${activeSimTab === 'board' ? 'active' : ''}" onclick="window.KendoClub.setMatchSimTab('board')">⚔️ 対戦状況</button>
+                    <button type="button" class="club-mobile-tab ${activeSimTab === 'log' ? 'active' : ''}" onclick="window.KendoClub.setMatchSimTab('log')">🎙️ 実況ログ</button>
+                </div>
 
-                ${actionControlHtml}
-
-                <div class="live-commentary-box">
-                    <h4>🎙️ 立ち合い実況ログ</h4>
-                    <div class="commentary-scroll">
-                        ${boutLogs || '<p class="commentary-empty">立ち合いの開始を待っています…</p>'}
+                <div class="match-sim-body-grid">
+                    <div class="match-sim-board-col">
+                        ${mainContentHtml}
                     </div>
+                    <div class="live-commentary-box">
+                        <h4>🎙️ 立ち合い実況ログ</h4>
+                        <div class="commentary-scroll">
+                            ${boutLogs || '<p class="commentary-empty">立ち合いの開始を待っています…</p>'}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="match-sim-footer-actions">
+                    ${actionControlHtml}
                 </div>
             </div>
         `;
@@ -9808,6 +9873,61 @@
 
         getEffectiveMaxHealth: function (m) {
             return getEffectiveMaxHealth(m);
+        },
+
+        // 📜 部活動日誌・データ管理モーダル
+        openClubLogModal: function () {
+            const modal = document.getElementById('clubLogModal');
+            const body = document.getElementById('clubLogModalBody');
+            if (!modal || !body) return;
+            const logItems = (ClubState.activityLog || []).slice(0, 15).map((log) => `<li>${log}</li>`).join('');
+            body.innerHTML = `
+                <div class="club-log-modal-section">
+                    <h4>📜 最近の部活動日誌</h4>
+                    <ul class="club-log-list modal-log-list">
+                        ${logItems || '<li>まだ記録がありません。</li>'}
+                    </ul>
+                </div>
+                <div class="club-log-modal-footer">
+                    <button type="button" class="btn-club-reset" onclick="window.KendoClub.closeClubLogModal(); window.KendoClub.confirmReset();">
+                        🗑️ データをリセットして最初から
+                    </button>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        },
+
+        closeClubLogModal: function () {
+            const modal = document.getElementById('clubLogModal');
+            if (modal) modal.style.display = 'none';
+        },
+
+        // 📱 スマホ向けタブ切替（ダッシュボード / オーダー編成 / 大会進行）
+        setDashboardMobileTab: function (tab) {
+            ClubState.dashboardMobileTab = tab;
+            const el = document.querySelector('.club-dashboard');
+            if (el) el.setAttribute('data-mobile-tab', tab);
+            document.querySelectorAll('.club-mobile-tabs .club-mobile-tab').forEach((btn, idx) => {
+                btn.classList.toggle('active', (idx === 0 && tab === 'members') || (idx === 1 && tab === 'training'));
+            });
+        },
+
+        setOrderMobileTab: function (tab) {
+            ClubState.orderMobileTab = tab;
+            const el = document.querySelector('.order-editor-view');
+            if (el) el.setAttribute('data-mobile-tab', tab);
+            document.querySelectorAll('.order-mobile-tabs .club-mobile-tab').forEach((btn, idx) => {
+                btn.classList.toggle('active', (idx === 0 && tab === 'order') || (idx === 1 && tab === 'bench'));
+            });
+        },
+
+        setMatchSimTab: function (tab) {
+            ClubState.matchSimMobileTab = tab;
+            const el = document.querySelector('.match-simulator-view');
+            if (el) el.setAttribute('data-mobile-tab', tab);
+            document.querySelectorAll('.match-sim-mobile-tabs .club-mobile-tab').forEach((btn, idx) => {
+                btn.classList.toggle('active', (idx === 0 && tab === 'board') || (idx === 1 && tab === 'log'));
+            });
         },
     };
 
