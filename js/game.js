@@ -6135,6 +6135,7 @@ function updateUI() {
         if (isCustomMatch) {
             matchStageBanner.style.display = 'inline-flex';
             const isSpecial = !!state.customMatch.isSpecialPractice;
+            const isKachinuki = !!state.customMatch.isKachinuki;
             const isIndiv = !!state.customMatch.isIndividual;
             const isIntra = !!state.customMatch.isIntraClub;
             const roundName = (state.customMatch.roundName || '').replace(/[（\(]\s*同門対決\s*[）\)]/g, '').trim();
@@ -6143,6 +6144,8 @@ function updateUI() {
             let stageText = '';
             if (isSpecial) {
                 stageText = '🥋 マンツーマン指名特訓';
+            } else if (isKachinuki) {
+                stageText = `⚔️ 部内勝ち抜き決定戦${posName ? `・${posName}` : ''}`;
             } else if (isIndiv) {
                 // 個人戦: 「🏆 決勝戦」「⚔️ 準決勝」など
                 const roundClean = roundName || posName || '個人戦';
@@ -6545,6 +6548,8 @@ function updateUI() {
         btnReturnToClub.style.display = (isPostMatch && isCustom) ? 'inline-block' : 'none';
         if (state.customMatch && state.customMatch.isSpecialPractice) {
             btnReturnToClub.textContent = '🥋 部活画面へ戻る';
+        } else if (state.customMatch && state.customMatch.isKachinuki) {
+            btnReturnToClub.textContent = '🥋 決定戦画面へ戻る';
         } else {
             btnReturnToClub.textContent = '🥋 大会画面へ戻る';
         }
@@ -7573,7 +7578,6 @@ function startMatchCeremony() {
 
 function proceedOpeningCeremony() {
     if (state.matchPhase !== 'pre_match') return;
-    hideSpeechBubbles();
     ensureAudio();
     warmupVoices();
     clearPendingRoundTimers();
@@ -7613,8 +7617,11 @@ function proceedOpeningCeremony() {
     updateUI();
     decideEnemyIntent();
     const isSpecial = !!(state.customMatch && state.customMatch.isSpecialPractice);
+    const isKachinuki = !!(state.customMatch && state.customMatch.isKachinuki);
     if (isSpecial) {
         updateStatus(`【指名特訓】${enemyData.shortName}戦（礼・蹲踞）`, 'neutral');
+    } else if (isKachinuki) {
+        updateStatus(`【部内勝ち抜き戦】${enemyData.shortName}戦（礼・蹲踞）`, 'neutral');
     } else {
         updateStatus(`【${enemyData.role}戦】${enemyData.name}（礼・蹲踞）`, 'neutral');
     }
@@ -7644,13 +7651,19 @@ function proceedOpeningCeremony() {
             updateStatus(`【${enemyData.role}戦】蹲踞`, 'neutral');
         }, 1280),
         setTimeout(() => {
+            hideSpeechBubbles();
             playSound('clash');
             playRefereeVoice('ハジメッ！');
             const isSpecial = !!(state.customMatch && state.customMatch.isSpecialPractice);
+            const isKachinuki = !!(state.customMatch && state.customMatch.isKachinuki);
             showRefereeCallout({
                 winner: null,
                 mainText: '始め！',
-                subText: isSpecial ? `⚔️ ${enemyData.shortName}との特訓実戦稽古 開始！` : `⚔️ ${enemyData.role}・${enemyData.shortName}戦 立ち合い開始！`,
+                subText: isSpecial
+                    ? `⚔️ ${enemyData.shortName}との特訓実戦稽古 開始！`
+                    : (isKachinuki
+                        ? `⚔️ 部内勝ち抜き決定戦・${enemyData.shortName}戦 立ち合い開始！`
+                        : `⚔️ ${enemyData.role}・${enemyData.shortName}戦 立ち合い開始！`),
                 isCritical: false,
             });
             updateStatus('審判「始め！」 — お互いに立ち上がって立ち合い開始！', 'neutral');
@@ -7664,6 +7677,7 @@ function proceedOpeningCeremony() {
 
     pendingRoundCallback = () => {
         clearCeremonyTimers();
+        hideSpeechBubbles();
         state.matchPhase = 'fighting';
         state.playerAnimState = getNeutralAnim('player');
         state.enemyAnimState = getNeutralAnim('enemy');
@@ -9614,7 +9628,7 @@ function resetGame() {
                 if (state.customMatch && state.customMatch.isSpectating && state.matchPhase === 'pre_match') {
                     startMatchCeremony();
                 }
-            }, 850);
+            }, 2600);
         } else {
             const isIndiv = (state.customMatch && state.customMatch.isIndividual) || (enemyData.role && (enemyData.role.includes('回戦') || enemyData.role.includes('決勝')));
             const prefix = isIndiv ? `【${enemyData.role}】` : `【団体戦・${enemyData.role}戦】`;
@@ -9693,6 +9707,7 @@ window.KendoGameEngine = {
             active: true,
             isIndividual: !!options.isIndividual,
             isIntraClub: !!options.isIntraClub,
+            isKachinuki: !!options.isKachinuki,
             isSpecialPractice: !!options.isSpecialPractice,
             roundName: options.roundName || '',
             boutPosName: options.boutPosName || '',
@@ -9734,6 +9749,7 @@ window.KendoGameEngine = {
         clearTimeout(state.customMatch.spectateTurnTimer);
         clearPendingRoundTimers();
         clearCeremonyTimers();
+        hideSpeechBubbles();
 
         const pStr = (state.customMatch.player && state.customMatch.player.str) || 10;
         const eStr = (state.customMatch.enemy && state.customMatch.enemy.str) || 10;
@@ -9799,11 +9815,15 @@ window.KendoGameEngine = {
         clearTimeout(state.customMatch.spectateTurnTimer);
         clearPendingRoundTimers();
         clearCeremonyTimers();
+        hideSpeechBubbles();
 
+        const wasKachinuki = !!(state.customMatch && state.customMatch.isKachinuki);
         state.customMatch.active = false;
         state.customMatch.isSpectating = false;
 
-        if (window.KendoClub && window.KendoClub.stopAutoSpectateAndSkipToPlayer) {
+        if (wasKachinuki && window.KendoClub && window.KendoClub.stopKachinukiAutoSpectateAndSkipToCaptain) {
+            window.KendoClub.stopKachinukiAutoSpectateAndSkipToCaptain();
+        } else if (window.KendoClub && window.KendoClub.stopAutoSpectateAndSkipToPlayer) {
             window.KendoClub.stopAutoSpectateAndSkipToPlayer();
         } else {
             window.KendoGameEngine.showClubScreen();
@@ -10324,6 +10344,9 @@ document.addEventListener('keydown', (e) => {
         }
         if (window.KendoClub && window.KendoClub.closeClubLogModal) {
             window.KendoClub.closeClubLogModal();
+        }
+        if (window.KendoClub && window.KendoClub.closeBracketModal) {
+            window.KendoClub.closeBracketModal();
         }
     }
 });

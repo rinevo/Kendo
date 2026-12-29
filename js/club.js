@@ -1932,6 +1932,9 @@
         qualifiedForNational: false, // 12月3週地区優勝でtrueに
         qualifiedForInterhigh: false, // 6月1週地区準優勝以上でtrueに
         interhighQualifiedMemberIds: [], // 全国大会出場権を獲得した部員ID
+        individualEntryIds: [],      // 部内勝ち抜き決定戦で選出された個人戦代表ID（最大2名）
+        kachinukiData: null,         // 進行中の部内勝ち抜き戦データ
+        lastKachinukiRewardKey: null, // 同週の部内戦成長ボーナス重複防止キー ("year-month-week")
         lastDistrictRank: null,      // 直近の成績 ('win', 'runnerUp', 'best4', etc.)
         lastNationalRank: null,
         lastInterhighDistrictRank: null,
@@ -1960,6 +1963,7 @@
         isRestPosture: false,           // 休養後に納刀状態で待機するフラグ
         specialPracticeAttacks: null,   // マンツーマン特別指導時の主将・指名部員のランダム攻撃情報
         isAutoSpectating: false,     // 主将の出番まで連続リアルタイム観戦中フラグ
+        isKachinukiAutoSpectating: false, // 部内勝ち抜き戦：全試合自動連続観戦中フラグ
         captainAutoUnlocked: false,  // 全国制覇特典：主将の試合自動化解放フラグ（周回引き継ぎ対応）
         captainAutoMode: false,      // 全国制覇特典：主将の試合も自動化（オート観戦・即時判定）フラグ
         quickSpecialMode: 'manual',  // クイック特訓モード（'manual' | 'spectate' | 'instant'）
@@ -1993,6 +1997,9 @@
                 qualifiedForNational: ClubState.qualifiedForNational,
                 qualifiedForInterhigh: ClubState.qualifiedForInterhigh,
                 interhighQualifiedMemberIds: ClubState.interhighQualifiedMemberIds,
+                individualEntryIds: ClubState.individualEntryIds || [],
+                kachinukiData: ClubState.kachinukiData || null,
+                lastKachinukiRewardKey: ClubState.lastKachinukiRewardKey || null,
                 lastDistrictRank: ClubState.lastDistrictRank,
                 lastNationalRank: ClubState.lastNationalRank,
                 lastInterhighDistrictRank: ClubState.lastInterhighDistrictRank,
@@ -2086,6 +2093,10 @@
             ClubState.qualifiedForNational = !!data.qualifiedForNational;
             ClubState.qualifiedForInterhigh = !!data.qualifiedForInterhigh;
             ClubState.interhighQualifiedMemberIds = Array.isArray(data.interhighQualifiedMemberIds) ? data.interhighQualifiedMemberIds : [];
+            ClubState.individualEntryIds = Array.isArray(data.individualEntryIds) ? data.individualEntryIds : [];
+            ClubState.kachinukiData = data.kachinukiData || null;
+            ClubState.lastKachinukiRewardKey = data.lastKachinukiRewardKey || null;
+            cleanupIndividualEntryIds();
             ClubState.lastDistrictRank = data.lastDistrictRank || null;
             ClubState.lastNationalRank = data.lastNationalRank || null;
             ClubState.lastInterhighDistrictRank = data.lastInterhighDistrictRank || null;
@@ -2402,6 +2413,11 @@
         ClubState.qualifiedForNational = false;
         ClubState.qualifiedForInterhigh = false;
         ClubState.interhighQualifiedMemberIds = [];
+        ClubState.individualEntryIds = [];
+        ClubState.kachinukiData = null;
+        ClubState.lastKachinukiRewardKey = null;
+        ClubState.isKachinukiAutoSpectating = false;
+        clearKachinukiAutoSpectateTimers();
         ClubState.lastDistrictRank = null;
         ClubState.lastNationalRank = null;
         ClubState.lastInterhighDistrictRank = null;
@@ -2786,7 +2802,28 @@
         sanitizeOrder();
     }
 
-    // オーダー整合性チェック（5スロット固定 [先鋒, 次鋒, 中堅, 副将, 大将] を保護し、大将に主将、不足枠は欠員(null)とする）
+    // 個人戦代表メンバーIDの在籍整合性チェック
+    function cleanupIndividualEntryIds() {
+        const validIds = new Set(ClubState.members.map((m) => m.id));
+        if (!Array.isArray(ClubState.individualEntryIds)) {
+            ClubState.individualEntryIds = [];
+            return;
+        }
+        const seen = new Set();
+        ClubState.individualEntryIds = ClubState.individualEntryIds
+            .filter((id) => {
+                if (!id || !validIds.has(id) || seen.has(id)) return false;
+                seen.add(id);
+                return true;
+            })
+            .slice(0, 2);
+    }
+
+    function isIndividualEntryMember(memberId) {
+        return !!(memberId && Array.isArray(ClubState.individualEntryIds) && ClubState.individualEntryIds.includes(memberId));
+    }
+
+    // オーダー整合性チェック（5スロット固定 [先鋒, 次鋒, 中堅, 副将, 大将] を保護し、既存配置を尊重しつつ不足枠を補充）
     function sanitizeOrder() {
         const validIds = new Set(ClubState.members.map((m) => m.id));
         const captain = ClubState.members.find((m) => m.isPlayer);
@@ -2795,30 +2832,27 @@
         // 固定長5のオーダー枠を確保
         const curOrder = Array.isArray(ClubState.order) ? ClubState.order : [];
         const newOrder = [null, null, null, null, null];
+        const usedIds = new Set();
 
-        // 1. 既存のオーダーから有効なメンバーIDをスロットごとに引き継ぐ
+        // 1. 既存のオーダーから有効かつ重複しないメンバーIDをスロットごとに引き継ぐ
         for (let i = 0; i < 5; i++) {
             const id = curOrder[i];
-            if (id && validIds.has(id)) {
+            if (id && validIds.has(id) && !usedIds.has(id)) {
                 newOrder[i] = id;
+                usedIds.add(id);
             }
         }
 
-        // 2. 主将（プレイヤー）を確実に大将(4)に割り当てる
-        if (captainId) {
-            // 大将以外のスロットに主将がいればクリア
-            for (let i = 0; i < 4; i++) {
-                if (newOrder[i] === captainId) newOrder[i] = null;
-            }
+        // 2. 主将がオーダー未配置かつ大将(4)が空いている場合のみ大将へ配置（勝ち抜き戦等で副将以下・控えに配置された結果は尊重）
+        if (captainId && !usedIds.has(captainId) && newOrder[4] === null) {
             newOrder[4] = captainId;
+            usedIds.add(captainId);
         }
-
-        const usedIds = new Set(newOrder.filter(Boolean));
 
         // 3. 空きスロット（欠員枠）がある場合、未配置の部員を戦力順に副将(3)→中堅(2)→次鋒(1)→先鋒(0)の順で配置
-        const slotPriority = [3, 2, 1, 0]; // 副将, 中堅, 次鋒, 先鋒
+        const slotPriority = [4, 3, 2, 1, 0]; // 大将, 副将, 中堅, 次鋒, 先鋒
         const unassignedMembers = ClubState.members
-            .filter((m) => !m.isPlayer && !usedIds.has(m.id))
+            .filter((m) => !usedIds.has(m.id))
             .sort((a, b) => {
                 const diff = getMemberCombatPower(b) - getMemberCombatPower(a);
                 if (Math.abs(diff) > 0.001) return diff;
@@ -2836,6 +2870,7 @@
 
         // ※ 5名に満たない場合でも配列長は5を維持し、欠員枠は null のままとする
         ClubState.order = newOrder;
+        cleanupIndividualEntryIds();
     }
 
     // 新1年生が入部したときは、先鋒、次鋒、中堅の順で割り当てる
@@ -3446,43 +3481,63 @@
     // ───────────────────────────────────────────
     // 個人戦トーナメント（ブラケット）エンジン
     // ───────────────────────────────────────────
-    // 自校から個人戦へエントリーする代表選手を選定（最大2名：主将＋部内実力最上位者）
+    // 自校から個人戦へエントリーする代表選手を選定（最大2名：部内決定戦選出メンバー優先、未設定時は主将＋部内実力最上位者）
     function selectIndividualParticipants() {
-        const captain = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
-        if (!captain) return [];
+        cleanupIndividualEntryIds();
+        const selected = [];
+        const usedIds = new Set();
 
-        const otherMembers = ClubState.members.filter((m) => m.id !== captain.id);
-        if (otherMembers.length === 0) {
-            return [{
-                memberId: captain.id,
-                name: captain.name,
-                isPlayer: true,
-                isAlive: true,
-                achievedRank: null,
-            }];
+        // 1. 部内勝ち抜き決定戦等で個人戦代表が選出されている場合は優先採用（最大2名）
+        if (Array.isArray(ClubState.individualEntryIds) && ClubState.individualEntryIds.length > 0) {
+            ClubState.individualEntryIds.forEach((id) => {
+                if (selected.length >= 2 || usedIds.has(id)) return;
+                const m = ClubState.members.find((item) => item.id === id);
+                if (m) {
+                    selected.push({
+                        memberId: m.id,
+                        name: m.name,
+                        isPlayer: !!m.isPlayer,
+                        isAlive: true,
+                        achievedRank: null,
+                    });
+                    usedIds.add(m.id);
+                }
+            });
         }
 
-        // 実力値スコア順にソート
+        // 2. 2名に満たない場合は、未選出の主将 → 実力最上位者の順で補完
         const calcPower = (m) => (m.str * 1.2 + m.agi * 1.3 + m.spi * 1.1 + (m.skills.men + m.skills.kote + m.skills.do + m.skills.tsuki) * 0.4);
-        const sortedOthers = [...otherMembers].sort((a, b) => calcPower(b) - calcPower(a));
-        const secondAce = sortedOthers[0];
+        if (selected.length < 2) {
+            const captain = ClubState.members.find((m) => m.isPlayer);
+            if (captain && !usedIds.has(captain.id)) {
+                selected.push({
+                    memberId: captain.id,
+                    name: captain.name,
+                    isPlayer: true,
+                    isAlive: true,
+                    achievedRank: null,
+                });
+                usedIds.add(captain.id);
+            }
+        }
+        if (selected.length < 2) {
+            const remaining = ClubState.members
+                .filter((m) => !usedIds.has(m.id))
+                .sort((a, b) => calcPower(b) - calcPower(a));
+            while (selected.length < 2 && remaining.length > 0) {
+                const nextAce = remaining.shift();
+                selected.push({
+                    memberId: nextAce.id,
+                    name: nextAce.name,
+                    isPlayer: !!nextAce.isPlayer,
+                    isAlive: true,
+                    achievedRank: null,
+                });
+                usedIds.add(nextAce.id);
+            }
+        }
 
-        return [
-            {
-                memberId: captain.id,
-                name: captain.name,
-                isPlayer: true,
-                isAlive: true,
-                achievedRank: null,
-            },
-            {
-                memberId: secondAce.id,
-                name: secondAce.name,
-                isPlayer: false,
-                isAlive: true,
-                achievedRank: null,
-            },
-        ];
+        return selected;
     }
 
     // 部員オブジェクトから個人戦用ファイター情報を構築
@@ -3553,6 +3608,9 @@
 
         // 第1回戦（Round 0）への選手初期配置（シード配置）
         const otherPrefs = PREFECTURES.filter((p) => p !== pref);
+        const nationalPrefPool = createShuffledPrefPool([pref]);
+        let nationalPrefCursor = 0;
+        const pickNationalPref = () => nationalPrefPool[nationalPrefCursor++] || getRandomItem(otherPrefs);
 
         // 自校選手のシード配置位置
         // 選手1（主将）：Match 0 の playerA（左上/先頭ブロック）
@@ -3594,7 +3652,7 @@
             }
 
             if (!matchNode.playerA) {
-                const oppPref = isNational ? getRandomItem(otherPrefs) : pref;
+                const oppPref = isNational ? pickNationalPref() : pref;
                 const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
                 const fighter = generateOpponentIndividual(oppSchool, oppPref, isNational, defaultSeedTier, m * 2);
                 matchNode.playerA = {
@@ -3623,7 +3681,7 @@
             }
 
             if (!matchNode.playerB) {
-                const oppPref = isNational ? getRandomItem(otherPrefs) : pref;
+                const oppPref = isNational ? pickNationalPref() : pref;
                 const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
                 // 自校選手と直接当たる枠（Match 0 の B枠、Match (firstRoundMatches / 2) の B枠）は 1回戦標準代表（seedTier = 0）
                 const isDirectOpponentOfMyClub = (m === 0 || m === Math.floor(firstRoundMatches / 2));
@@ -4035,6 +4093,7 @@
             isTournamentOver: false,
             rankAchieved: null,
         };
+        ensureTeamTournamentBracket(ClubState.currentMatchData);
 
         ClubState.viewPhase = 'match_sim';
         setupCurrentBouts();
@@ -4042,13 +4101,26 @@
         renderClubUI();
     }
 
+    // 全国大会用：指定県を除いた重複なしシャッフル済み都道府県リストを生成
+    function createShuffledPrefPool(excludePrefs = []) {
+        const excludeSet = new Set(excludePrefs.filter(Boolean));
+        const pool = PREFECTURES.filter((p) => !excludeSet.has(p));
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+        }
+        return pool;
+    }
+
     // 3月4週：全国選抜大会（47都道府県代表・5回戦制トーナメント）
     function triggerNationalTournament() {
         const roundNames = ['全国選抜 1回戦', '全国選抜 2回戦', '全国選抜 準々決勝', '全国選抜 準決勝', '全国選抜 決勝戦'];
-        const otherPrefs = PREFECTURES.filter((p) => p !== ClubState.prefecture);
+        const prefPool = createShuffledPrefPool([ClubState.prefecture]);
 
         const rounds = roundNames.map((rName, idx) => {
-            const p = getRandomItem(otherPrefs);
+            const p = prefPool[idx] || PREFECTURES.find((item) => item !== ClubState.prefecture);
             const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
             return {
                 roundIndex: idx,
@@ -4066,11 +4138,261 @@
             isTournamentOver: false,
             rankAchieved: null,
         };
+        ensureTeamTournamentBracket(ClubState.currentMatchData);
 
         ClubState.viewPhase = 'match_sim';
         setupCurrentBouts();
         saveClubData();
         renderClubUI();
+    }
+
+    // 団体戦用トーナメント表（ブラケット）の生成・進行同期（既存セーブデータにも対応）
+    function ensureTeamTournamentBracket(match) {
+        if (!match || match.isIndividual || !match.rounds || !match.rounds.length) return null;
+        const totalRounds = match.rounds.length; // district: 3 (8校), national: 5 (32校)
+        const totalSlots = Math.pow(2, totalRounds);
+        const isNational = match.type === 'national';
+        const myPref = ClubState.prefecture;
+        const otherPrefs = PREFECTURES.filter((p) => p !== myPref);
+
+        const makeTeamFighter = (schoolName, pref, isMyClub = false) => ({
+            id: isMyClub ? 'my_team' : `team_${schoolName}_${pref}_${Math.random().toString(36).slice(2, 7)}`,
+            name: schoolName,
+            schoolName: pref || '',
+            pref: pref || '',
+            isMyClub: !!isMyClub,
+            isPlayer: !!isMyClub,
+        });
+
+        if (!match.bracket || !match.bracket.rounds || match.bracket.rounds.length !== totalRounds) {
+            const usedNames = new Set([ClubState.schoolName]);
+            const usedPrefs = new Set([myPref]);
+            match.rounds.forEach((r) => {
+                if (r && r.oppTeam && r.oppTeam.schoolName) usedNames.add(r.oppTeam.schoolName);
+                if (isNational && r && r.oppTeam && r.oppTeam.pref) usedPrefs.add(r.oppTeam.pref);
+            });
+
+            const dummyPrefPool = isNational ? createShuffledPrefPool([...usedPrefs]) : [];
+            let dummyPrefCursor = 0;
+            const pickDummyPref = () => {
+                if (!isNational) return myPref;
+                return dummyPrefPool[dummyPrefCursor++] || getRandomItem(otherPrefs);
+            };
+
+            const pickDummySchool = () => {
+                for (let tries = 0; tries < 20; tries++) {
+                    const cand = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
+                    if (!usedNames.has(cand)) {
+                        usedNames.add(cand);
+                        return cand;
+                    }
+                }
+                return `${getRandomItem(SCHOOL_PREFIXES)}高校`;
+            };
+
+            const bracketRounds = [];
+            for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
+                const matchCount = Math.pow(2, totalRounds - 1 - rIdx);
+                const rName = match.rounds[rIdx]?.roundName || `${rIdx + 1}回戦`;
+                const matches = [];
+                for (let mIdx = 0; mIdx < matchCount; mIdx++) {
+                    matches.push({
+                        matchId: `r${rIdx}_m${mIdx}`,
+                        roundIdx: rIdx,
+                        matchIdx: mIdx,
+                        playerA: null,
+                        playerB: null,
+                        winner: null,
+                        scoreA: [],
+                        scoreB: [],
+                        played: false,
+                        log: [],
+                    });
+                }
+                bracketRounds.push({ roundIdx: rIdx, roundName: rName, matches });
+            }
+
+            // 1回戦の全スロットを配置（スロット0に自校、自校の各回戦相手は各山の代表スロットに配置）
+            const r0Matches = bracketRounds[0].matches;
+            r0Matches[0].playerA = makeTeamFighter(ClubState.schoolName, myPref, true);
+            const r0Opp = match.rounds[0]?.oppTeam;
+            r0Matches[0].playerB = makeTeamFighter(
+                r0Opp ? r0Opp.schoolName : pickDummySchool(),
+                r0Opp ? r0Opp.pref : pickDummyPref(),
+                false
+            );
+
+            // 自校と rIdx (>=1) で当たる相手校を、対応するサブツリーの先頭スロットに配置
+            const scheduledOppSlots = new Map();
+            for (let rIdx = 1; rIdx < totalRounds; rIdx++) {
+                const oppTeam = match.rounds[rIdx]?.oppTeam;
+                if (oppTeam) {
+                    const slotIdx = Math.pow(2, rIdx); // r1->slot2(m1.A), r2->slot4(m2.A), r3->slot8(m4.A), r4->slot16(m8.A)
+                    scheduledOppSlots.set(slotIdx, makeTeamFighter(oppTeam.schoolName, oppTeam.pref, false));
+                }
+            }
+
+            for (let mIdx = 1; mIdx < r0Matches.length; mIdx++) {
+                const slotA = mIdx * 2;
+                const slotB = mIdx * 2 + 1;
+                r0Matches[mIdx].playerA = scheduledOppSlots.get(slotA) || makeTeamFighter(pickDummySchool(), pickDummyPref(), false);
+                r0Matches[mIdx].playerB = scheduledOppSlots.get(slotB) || makeTeamFighter(pickDummySchool(), pickDummyPref(), false);
+            }
+
+            match.bracket = {
+                type: match.type,
+                isTeamBracket: true,
+                totalSlots: totalSlots,
+                totalRounds: totalRounds,
+                currentRoundIdx: match.currentRoundIdx || 0,
+                rounds: bracketRounds,
+            };
+        } else if (isNational && match.bracket.rounds[0]) {
+            // 既存セーブデータの全国大会ブラケットに都道府県重複があれば自動修復
+            const r0Matches = match.bracket.rounds[0].matches || [];
+            const protectedIds = new Set();
+            const seenPrefs = new Set([myPref]);
+
+            // 自校および match.rounds で確定している対戦校の県を優先確保
+            const scheduledNames = new Set(match.rounds.map((r) => r?.oppTeam?.schoolName).filter(Boolean));
+            r0Matches.forEach((node) => {
+                [node.playerA, node.playerB].forEach((team) => {
+                    if (!team) return;
+                    if (team.isMyClub) {
+                        protectedIds.add(team.id);
+                    } else if (scheduledNames.has(team.name) && team.pref && !seenPrefs.has(team.pref)) {
+                        seenPrefs.add(team.pref);
+                        protectedIds.add(team.id);
+                    }
+                });
+            });
+
+            // 既存の全使用県を除外した未使用県プールを用意
+            const allCurrentPrefs = new Set(seenPrefs);
+            r0Matches.forEach((node) => {
+                [node.playerA, node.playerB].forEach((team) => {
+                    if (team && team.pref) allCurrentPrefs.add(team.pref);
+                });
+            });
+            const repairPool = createShuffledPrefPool([...allCurrentPrefs]);
+            let repairCursor = 0;
+
+            const syncTeamPrefAcrossRounds = (teamId, oldName, oldPref, newPref) => {
+                match.bracket.rounds.forEach((br) => {
+                    (br.matches || []).forEach((nd) => {
+                        [nd.playerA, nd.playerB].forEach((t) => {
+                            if (!t) return;
+                            if ((teamId && t.id === teamId) || (t.name === oldName && t.pref === oldPref)) {
+                                t.pref = newPref;
+                                t.schoolName = newPref;
+                            }
+                        });
+                    });
+                });
+            };
+
+            r0Matches.forEach((node) => {
+                [node.playerA, node.playerB].forEach((team) => {
+                    if (!team || protectedIds.has(team.id)) return;
+                    if (!team.pref || seenPrefs.has(team.pref)) {
+                        const newPref = repairPool[repairCursor++];
+                        if (newPref) {
+                            const oldPref = team.pref;
+                            syncTeamPrefAcrossRounds(team.id, team.name, oldPref, newPref);
+                            seenPrefs.add(newPref);
+                        }
+                    } else {
+                        seenPrefs.add(team.pref);
+                    }
+                });
+            });
+        }
+
+        const bracket = match.bracket;
+        bracket.currentRoundIdx = match.currentRoundIdx || 0;
+
+        // 現在ラウンドより前の試合はすべて決着済みとして進出を同期
+        const simDummyScore = () => {
+            const winCnt = 2 + Math.floor(Math.random() * 3); // 2〜4勝
+            const loseCnt = Math.floor(Math.random() * winCnt);
+            return [winCnt, loseCnt];
+        };
+
+        for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
+            const bRound = bracket.rounds[rIdx];
+            if (!bRound) continue;
+
+            // 自校マッチ（mIdx === 0）の対戦相手を match.rounds[rIdx].oppTeam と同期
+            if (rIdx <= match.currentRoundIdx) {
+                const myMatch = bRound.matches[0];
+                if (myMatch) {
+                    if (!myMatch.playerA) {
+                        myMatch.playerA = makeTeamFighter(ClubState.schoolName, myPref, true);
+                    }
+                    const oppTeam = match.rounds[rIdx]?.oppTeam;
+                    if (oppTeam && (!myMatch.playerB || myMatch.playerB.name !== oppTeam.schoolName)) {
+                        myMatch.playerB = makeTeamFighter(oppTeam.schoolName, oppTeam.pref, false);
+                    }
+                }
+            }
+
+            if (rIdx < match.currentRoundIdx) {
+                bRound.matches.forEach((node, mIdx) => {
+                    if (!node.played && node.playerA && node.playerB) {
+                        node.played = true;
+                        if (mIdx === 0) {
+                            // 自校は過去ラウンドを勝利突破済み
+                            node.winner = 'playerA';
+                            if (!node.scoreA || !node.scoreA.length) {
+                                node.scoreA = ['勝'];
+                                node.scoreB = ['敗'];
+                            }
+                        } else {
+                            // 自校の次戦以降に当たる予定校がいる場合は確実に勝ち上がらせる
+                            const nextRoundOppName = match.rounds[rIdx + 1]?.oppTeam?.schoolName;
+                            const isAScheduled = nextRoundOppName && node.playerA.name === nextRoundOppName;
+                            const isBScheduled = nextRoundOppName && node.playerB.name === nextRoundOppName;
+                            // さらに先（準決勝・決勝）の予定校も温存
+                            const futureOppNames = match.rounds.slice(rIdx + 1).map((r) => r?.oppTeam?.schoolName).filter(Boolean);
+                            const isAFuture = isAScheduled || futureOppNames.includes(node.playerA.name);
+                            const isBFuture = isBScheduled || futureOppNames.includes(node.playerB.name);
+
+                            if (isAFuture && !isBFuture) node.winner = 'playerA';
+                            else if (isBFuture && !isAFuture) node.winner = 'playerB';
+                            else node.winner = Math.random() < 0.5 ? 'playerA' : 'playerB';
+
+                            const [w, l] = simDummyScore();
+                            node.scoreA = node.winner === 'playerA' ? [`${w}勝`] : [`${l}勝`];
+                            node.scoreB = node.winner === 'playerB' ? [`${w}勝`] : [`${l}勝`];
+                        }
+                    }
+
+                    // 勝者を次ラウンドへ進出
+                    const nextRound = bracket.rounds[rIdx + 1];
+                    if (nextRound && node.played && node.winner) {
+                        const winnerTeam = node.winner === 'playerA' ? node.playerA : node.playerB;
+                        const nextMatchIdx = Math.floor(mIdx / 2);
+                        const isNextA = (mIdx % 2 === 0);
+                        if (nextRound.matches[nextMatchIdx]) {
+                            if (isNextA) nextRound.matches[nextMatchIdx].playerA = winnerTeam;
+                            else nextRound.matches[nextMatchIdx].playerB = winnerTeam;
+                        }
+                    }
+                });
+            }
+        }
+
+        // 現在ラウンドの団体戦が終了していれば結果をブラケットへ反映
+        const curBouts = match.activeBouts;
+        const curMyNode = bracket.rounds[match.currentRoundIdx]?.matches?.[0];
+        if (curBouts && !curBouts.isIndividual && curBouts.isFinished && curMyNode) {
+            curMyNode.played = true;
+            curMyNode.winner = curBouts.finalResult === 'win' ? 'playerA' : 'playerB';
+            curMyNode.scoreA = [`${curBouts.myWins || 0}勝`];
+            curMyNode.scoreB = [`${curBouts.enemyWins || 0}勝`];
+        }
+
+        return bracket;
     }
 
     function setupCurrentBouts() {
@@ -4313,7 +4635,12 @@
 
                     let badgeClass = '';
                     let badgeLabel = '';
-                    if (isYou) {
+                    if (bracket.isTeamBracket) {
+                        if (isMy) {
+                            badgeClass = 'tag-you';
+                            badgeLabel = '自校';
+                        }
+                    } else if (isYou) {
                         badgeClass = 'tag-you';
                         badgeLabel = '主将';
                     } else if (isMy) {
@@ -4423,9 +4750,14 @@
         return `
             <div class="tournament-bracket-card">
                 <div class="bracket-card-top">
-                    <span class="bracket-icon">📜</span>
-                    <h3>トーナメント表（ブラケット）</h3>
-                    <span class="bracket-sub">※勝者のみが次の回戦へ進出します</span>
+                    <div class="bracket-card-top-left">
+                        <span class="bracket-icon">📜</span>
+                        <h3>トーナメント表（ブラケット）</h3>
+                        <span class="bracket-sub">※勝者のみ次戦へ進出</span>
+                    </div>
+                    <button type="button" class="btn-bracket-zoom" onclick="window.KendoClub.openBracketModal()" title="トーナメント表を全画面で大きく見る">
+                        🔍 拡大
+                    </button>
                 </div>
                 <div class="bracket-scroll-wrap">
                     <div class="tournament-bracket-grid">
@@ -5070,6 +5402,10 @@
             if (window.KendoBGM && window.KendoBGM.play) window.KendoBGM.play('club');
             renderOrderEditor(container);
             startClubMiniCharaLoop();
+        } else if (ClubState.viewPhase === 'intraclub_kachinuki') {
+            stopClubMiniCharaLoop();
+            if (window.KendoBGM && window.KendoBGM.play) window.KendoBGM.play('club');
+            renderKachinukiScreen(container);
         } else if (ClubState.viewPhase === 'history') {
             stopClubMiniCharaLoop();
             if (window.KendoBGM && window.KendoBGM.play) window.KendoBGM.play('club');
@@ -5518,6 +5854,7 @@
             }
             const cond = CONDITION_DATA[m.condition] || CONDITION_DATA.normal;
             const isIHQual = isInterhighQualified(m.id);
+            const isIndivEntry = isIndividualEntryMember(m.id);
 
             return `
                 <div class="club-member-card ${m.isPlayer ? 'is-player' : ''} ${isIHQual ? 'is-ih-qualified' : ''} ${m.isClubDual ? 'is-dual-club' : ''}">
@@ -5534,6 +5871,7 @@
                                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
                                     <span class="member-grade-badge">${m.grade}年</span>
                                     <span class="member-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span>
+                                    ${isIndivEntry ? '<span class="member-indiv-entry-badge" title="部内決定戦で選出された個人戦代表">🎯 個人代表</span>' : ''}
                                     ${isIHQual ? '<span class="member-ih-badge" title="全国高校総体（インターハイ）個人戦 出場権獲得！">👑 IH個人出場</span>' : ''}
                                 </div>
                             </div>
@@ -5588,6 +5926,7 @@
         const benchCardsHtml = [...benchMembers].reverse().map((m) => {
             const cond = CONDITION_DATA[m.condition] || CONDITION_DATA.normal;
             const isIHQual = isInterhighQualified(m.id);
+            const isIndivEntry = isIndividualEntryMember(m.id);
             return `
                 <div class="club-member-card is-bench ${m.isPlayer ? 'is-player' : ''} ${isIHQual ? 'is-ih-qualified' : ''} ${m.isClubDual ? 'is-dual-club' : ''}">
                     <div class="member-card-top">
@@ -5603,6 +5942,7 @@
                                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
                                     <span class="member-grade-badge">${m.grade}年</span>
                                     <span class="member-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span>
+                                    ${isIndivEntry ? '<span class="member-indiv-entry-badge" title="部内決定戦で選出された個人戦代表">🎯 個人代表</span>' : ''}
                                     ${isIHQual ? '<span class="member-ih-badge" title="全国高校総体（インターハイ）個人戦 出場権獲得！">👑 IH個人出場</span>' : ''}
                                 </div>
                             </div>
@@ -5709,6 +6049,38 @@
             </div>
         ` : '';
 
+        // 大会直前・部内勝ち抜き決定戦の案内バナー（5月4週・12月2週・3月3週 ※全国出場時）
+        let kachinukiNoticeHtml = '';
+        if (memberCount >= 2) {
+            let preTourneyLabel = '';
+            let preTourneyDesc = '';
+            if (ClubState.month === 5 && ClubState.week === 4) {
+                preTourneyLabel = '次週は【インターハイ都道府県個人予選】！';
+                preTourneyDesc = '部内勝ち抜き戦で上位2名の個人戦代表や最新序列を決めましょう（週は進みません）。';
+            } else if (ClubState.month === 12 && ClubState.week === 2) {
+                preTourneyLabel = '次週は【選抜地区予選（団体戦）】！';
+                preTourneyDesc = '部内勝ち抜き戦で大将・副将・中堅・次鋒・先鋒の出場オーダーを決定しましょう（週は進みません）。';
+            } else if (ClubState.month === 3 && ClubState.week === 3 && ClubState.qualifiedForNational) {
+                preTourneyLabel = '次週は【全国高校剣道選抜大会（団体戦）】！';
+                preTourneyDesc = '全国制覇へ向け、部内勝ち抜き戦で最強の大将〜先鋒オーダーを最終決定しましょう（週は進みません）。';
+            }
+            if (preTourneyLabel) {
+                const hasActiveRun = !!(ClubState.kachinukiData && ClubState.kachinukiData.phase === 'running');
+                kachinukiNoticeHtml = `
+                    <div class="tourney-alert kachinuki-notice">
+                        <span class="pulse-icon">⚔️</span>
+                        <div class="alert-body">
+                            <strong>【大会直前・部内選考会】${preTourneyLabel}</strong>
+                            <p>${preTourneyDesc}</p>
+                        </div>
+                        <button type="button" class="btn-kachinuki-banner" onclick="window.KendoClub.openKachinukiSelection()">
+                            ${hasActiveRun ? '⚔️ 勝ち抜き戦を再開' : '⚔️ 部内勝ち抜き戦を開催'}
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
         const activeDashTab = ClubState.dashboardMobileTab || 'members';
 
         container.innerHTML = `
@@ -5736,6 +6108,7 @@
                     </div>
 
                     ${bannerHtml}
+                    ${kachinukiNoticeHtml}
                     ${pendingNewSchoolYearHtml}
                     ${pendingEventHtml}
                 </div>
@@ -5766,9 +6139,14 @@
                                 <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(280)" title="右へスクロール">▶</button>
                             </div>
                         </div>
-                        <button type="button" class="btn-edit-order btn-inline-order" onclick="window.KendoClub.openOrderEditor()">
-                            🔄 オーダー編成
-                        </button>
+                        <div class="section-title-actions">
+                            <button type="button" class="btn-kachinuki-launch" onclick="window.KendoClub.openKachinukiSelection()" ${memberCount < 2 ? 'disabled title="部員が2名以上いると開催できます"' : 'title="部内の勝ち抜き連戦で大将・副将など出場選手と序列を決定（週消費なし）"'}>
+                                ⚔️ 部内勝ち抜き戦
+                            </button>
+                            <button type="button" class="btn-edit-order btn-inline-order" onclick="window.KendoClub.openOrderEditor()">
+                                🔄 オーダー編成
+                            </button>
+                        </div>
                     </div>
 
                     <div class="club-members-grid">
@@ -6207,9 +6585,14 @@
                         <h3>🔄 オーダー編成（打順変更・控え起用）</h3>
                         <p>矢印で順序入替、選択メニューや控えから交代できます。</p>
                     </div>
-                    <button type="button" class="btn-order-done" onclick="window.KendoClub.closeOrderEditor()">
-                        ✅ オーダー決定（戻る）
-                    </button>
+                    <div class="order-editor-header-actions">
+                        <button type="button" class="btn-kachinuki-launch" onclick="window.KendoClub.openKachinukiSelection()" ${ClubState.members.length < 2 ? 'disabled title="部員が2名以上いると開催できます"' : 'title="部内勝ち抜き戦で大将〜先鋒の序列を決定する"'}>
+                            ⚔️ 部内勝ち抜き戦で決める
+                        </button>
+                        <button type="button" class="btn-order-done" onclick="window.KendoClub.closeOrderEditor()">
+                            ✅ オーダー決定（戻る）
+                        </button>
+                    </div>
                 </div>
 
                 <div class="order-mobile-tabs" role="tablist">
@@ -6405,10 +6788,15 @@
         const isIndividual = !!match.isIndividual;
         const curBout = boutsData.bouts[boutsData.currentBoutIndex];
 
-        // 個人戦用ブラケットHTML
+        // トーナメント表ブラケットHTML（個人戦・団体戦の両方に対応）
         let bracketHtml = '';
         if (isIndividual && match.bracket) {
             bracketHtml = renderTournamentBracketHtml(match.bracket, match.currentRoundIdx, curBout?.matchNodeRef?.matchId);
+        } else if (!isIndividual) {
+            const teamBracket = ensureTeamTournamentBracket(match);
+            if (teamBracket) {
+                bracketHtml = renderTournamentBracketHtml(teamBracket, match.currentRoundIdx, `r${match.currentRoundIdx}_m0`);
+            }
         }
 
         // コントロールボタン・プロンプト生成
@@ -6563,18 +6951,24 @@
                         <div class="indiv-fighters-vs-row">
                             <div class="indiv-fighter-box red">
                                 <span class="corner-ribbon red">赤</span>
-                                <div class="fighter-school">${ClubState.schoolName} (${ClubState.prefecture})</div>
-                                <div class="fighter-main-name">${escapeHtml(curBout.myMember.name)}</div>
-                                <div class="indiv-fighter-photo-wrap">
-                                    <div class="student-photo-frame" onclick="if (window.KendoClub && window.KendoClub.showMemberHandbook) window.KendoClub.showMemberHandbook('${curBout.myMember.id}');" title="生徒手帳を見る">
-                                        ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(curBout.myMember, 68, 90, { withFrame: true }) : ''}
+                                <div class="indiv-fighter-horizontal">
+                                    <div class="indiv-fighter-photo-wrap">
+                                        <div class="student-photo-frame" onclick="if (window.KendoClub && window.KendoClub.showMemberHandbook) window.KendoClub.showMemberHandbook('${curBout.myMember.id}');" title="生徒手帳を見る">
+                                            ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(curBout.myMember, 68, 90, { withFrame: true }) : ''}
+                                        </div>
                                     </div>
-                                </div>
-                                <span class="fighter-role-tag">${curBout.isPlayerBout ? '主将・あなた' : '自校代表'}</span>
-                                <div class="fighter-score-display">${myPts}</div>
-                                <div class="fighter-fatigue-meta">
-                                    <span class="fighter-stat-hp">体力 ${myEffHp}/${myBaseHp}</span>
-                                    <span class="fighter-fatigue-pill ${myFatigue >= 60 ? 'high' : (Math.round(myFatigue) === 0 ? 'zero' : '')}">疲労 ${Math.round(myFatigue)}%</span>
+                                    <div class="indiv-fighter-details">
+                                        <div class="fighter-school">${ClubState.schoolName} (${ClubState.prefecture})</div>
+                                        <div class="fighter-main-name">${escapeHtml(curBout.myMember.name)}</div>
+                                        <div class="indiv-meta-inline">
+                                            <span class="fighter-role-tag">${curBout.isPlayerBout ? '主将・あなた' : '自校代表'}</span>
+                                            <span class="fighter-score-display">${myPts}</span>
+                                        </div>
+                                        <div class="fighter-fatigue-meta">
+                                            <span class="fighter-stat-hp">体力 ${myEffHp}/${myBaseHp}</span>
+                                            <span class="fighter-fatigue-pill ${myFatigue >= 60 ? 'high' : (Math.round(myFatigue) === 0 ? 'zero' : '')}">疲労 ${Math.round(myFatigue)}%</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="indiv-vs-center">
@@ -6583,18 +6977,24 @@
                             </div>
                             <div class="indiv-fighter-box white">
                                 <span class="corner-ribbon white">白</span>
-                                <div class="fighter-school">${escapeHtml(curBout.enemyMember.schoolName || curBout.schoolName || '')} (${escapeHtml(curBout.enemyMember.pref || curBout.pref || '')})</div>
-                                <div class="fighter-main-name">${escapeHtml(curBout.enemyMember.name)}</div>
-                                <div class="indiv-fighter-photo-wrap">
-                                    <div class="student-photo-frame" title="${escapeHtml(curBout.enemyMember.name)}の生徒手帳写真">
-                                        ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(curBout.enemyMember, 68, 90, { withFrame: true, schoolName: curBout.enemyMember.schoolName || '' }) : ''}
+                                <div class="indiv-fighter-horizontal">
+                                    <div class="indiv-fighter-photo-wrap">
+                                        <div class="student-photo-frame" title="${escapeHtml(curBout.enemyMember.name)}の生徒手帳写真">
+                                            ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(curBout.enemyMember, 68, 90, { withFrame: true, schoolName: curBout.enemyMember.schoolName || '' }) : ''}
+                                        </div>
                                     </div>
-                                </div>
-                                <span class="fighter-role-tag">${escapeHtml(curBout.enemyMember.title || '個人代表')}</span>
-                                <div class="fighter-score-display">${oppPts}</div>
-                                <div class="fighter-fatigue-meta">
-                                    <span class="fighter-stat-hp">体力 ${enemyEffHp}/${enemyBaseHp}</span>
-                                    <span class="fighter-fatigue-pill ${enemyFatigue >= 60 ? 'high' : (Math.round(enemyFatigue) === 0 ? 'zero' : '')}">疲労 ${Math.round(enemyFatigue)}%</span>
+                                    <div class="indiv-fighter-details">
+                                        <div class="fighter-school">${escapeHtml(curBout.enemyMember.schoolName || curBout.schoolName || '')} (${escapeHtml(curBout.enemyMember.pref || curBout.pref || '')})</div>
+                                        <div class="fighter-main-name">${escapeHtml(curBout.enemyMember.name)}</div>
+                                        <div class="indiv-meta-inline">
+                                            <span class="fighter-role-tag">${escapeHtml(curBout.enemyMember.title || '個人代表')}</span>
+                                            <span class="fighter-score-display">${oppPts}</span>
+                                        </div>
+                                        <div class="fighter-fatigue-meta">
+                                            <span class="fighter-stat-hp">体力 ${enemyEffHp}/${enemyBaseHp}</span>
+                                            <span class="fighter-fatigue-pill ${enemyFatigue >= 60 ? 'high' : (Math.round(enemyFatigue) === 0 ? 'zero' : '')}">疲労 ${Math.round(enemyFatigue)}%</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -6679,10 +7079,13 @@
             tourneyClass = 'bg-national';
         }
 
-        const activeSimTab = ClubState.matchSimMobileTab || 'board';
+        const hasBracket = !!bracketHtml;
+        const activeSimTab = (ClubState.matchSimMobileTab === 'bracket' && !hasBracket)
+            ? 'board'
+            : (ClubState.matchSimMobileTab || 'board');
 
         container.innerHTML = `
-            <div class="match-simulator-view ${tourneyClass} ${isIndividual ? 'individual-mode-sim' : ''}" data-mobile-tab="${activeSimTab}">
+            <div class="match-simulator-view ${tourneyClass} ${isIndividual ? 'individual-mode-sim' : ''} ${hasBracket ? 'has-bracket' : ''}" data-mobile-tab="${activeSimTab}">
                 <div class="match-sim-header">
                     <div class="match-round-title">${match.title} — ${boutsData.roundName}</div>
                     ${!isIndividual ? `
@@ -6694,12 +7097,13 @@
                     ` : ''}
                 </div>
 
-                ${bracketHtml}
-
                 <div class="match-sim-mobile-tabs" role="tablist">
-                    <button type="button" class="club-mobile-tab ${activeSimTab === 'board' ? 'active' : ''}" onclick="window.KendoClub.setMatchSimTab('board')">⚔️ 対戦状況</button>
-                    <button type="button" class="club-mobile-tab ${activeSimTab === 'log' ? 'active' : ''}" onclick="window.KendoClub.setMatchSimTab('log')">🎙️ 実況ログ</button>
+                    <button type="button" class="club-mobile-tab ${activeSimTab === 'board' ? 'active' : ''}" data-tab="board" onclick="window.KendoClub.setMatchSimTab('board')">⚔️ 対戦状況</button>
+                    ${hasBracket ? `<button type="button" class="club-mobile-tab ${activeSimTab === 'bracket' ? 'active' : ''}" data-tab="bracket" onclick="window.KendoClub.setMatchSimTab('bracket')">📜 トーナメント表</button>` : ''}
+                    <button type="button" class="club-mobile-tab ${activeSimTab === 'log' ? 'active' : ''}" data-tab="log" onclick="window.KendoClub.setMatchSimTab('log')">🎙️ 実況ログ</button>
                 </div>
+
+                ${bracketHtml}
 
                 <div class="match-sim-body-grid">
                     <div class="match-sim-board-col">
@@ -8562,6 +8966,1072 @@
     }
 
     // ───────────────────────────────────────────
+    // 部内勝ち抜き戦（出場選手・序列決定戦：サバイバル連戦形式）
+    // ───────────────────────────────────────────
+    let kachinukiAutoSpectateTimer = null;
+    let kachinukiAutoSpectateInterval = null;
+
+    function clearKachinukiAutoSpectateTimers() {
+        if (kachinukiAutoSpectateTimer) {
+            clearTimeout(kachinukiAutoSpectateTimer);
+            kachinukiAutoSpectateTimer = null;
+        }
+        if (kachinukiAutoSpectateInterval) {
+            clearInterval(kachinukiAutoSpectateInterval);
+            kachinukiAutoSpectateInterval = null;
+        }
+    }
+
+    function startKachinukiAutoSpectateCountdown() {
+        clearKachinukiAutoSpectateTimers();
+        const kd = ClubState.kachinukiData;
+        if (!ClubState.isKachinukiAutoSpectating || !kd || kd.phase !== 'running' || !kd.championId || !kd.challengerId) {
+            ClubState.isKachinukiAutoSpectating = false;
+            return;
+        }
+
+        let remainingSec = 3;
+        const updateCountdownText = () => {
+            const el = document.getElementById('kachinukiAutoSpectateCountdown');
+            if (el) el.textContent = `${Math.max(1, remainingSec)}秒後`;
+        };
+
+        kachinukiAutoSpectateInterval = setInterval(() => {
+            remainingSec--;
+            updateCountdownText();
+            if (remainingSec <= 0 && kachinukiAutoSpectateInterval) {
+                clearInterval(kachinukiAutoSpectateInterval);
+                kachinukiAutoSpectateInterval = null;
+            }
+        }, 1000);
+
+        kachinukiAutoSpectateTimer = setTimeout(() => {
+            clearKachinukiAutoSpectateTimers();
+            const latestKd = ClubState.kachinukiData;
+            if (ClubState.isKachinukiAutoSpectating && latestKd && latestKd.phase === 'running' && ClubState.viewPhase === 'intraclub_kachinuki') {
+                launchKachinukiBout('spectate');
+            }
+        }, 3000);
+    }
+
+    function startKachinukiAutoSpectateRun() {
+        clearKachinukiAutoSpectateTimers();
+        startKachinukiRun();
+        const kd = ClubState.kachinukiData;
+        if (kd && kd.phase === 'running') {
+            ClubState.isKachinukiAutoSpectating = true;
+            launchKachinukiBout('spectate');
+        }
+    }
+
+    function startKachinukiAutoSpectate() {
+        clearKachinukiAutoSpectateTimers();
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running') return;
+        ClubState.isKachinukiAutoSpectating = true;
+        launchKachinukiBout('spectate');
+    }
+
+    function pauseKachinukiAutoSpectate() {
+        clearKachinukiAutoSpectateTimers();
+        ClubState.isKachinukiAutoSpectating = false;
+        renderClubUI();
+    }
+
+    function launchKachinukiSpectateImmediate() {
+        clearKachinukiAutoSpectateTimers();
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running') return;
+        launchKachinukiBout('spectate');
+    }
+
+    function stopKachinukiAutoSpectateAndSkipToCaptain() {
+        clearKachinukiAutoSpectateTimers();
+        ClubState.isKachinukiAutoSpectating = false;
+        if (window.KendoBGM && window.KendoBGM.stop) {
+            window.KendoBGM.stop();
+        }
+        if (window.KendoGameEngine && window.KendoGameEngine.showClubScreen) {
+            window.KendoGameEngine.showClubScreen();
+        }
+        skipKachinukiToCaptain();
+    }
+
+    function getKachinukiEffectiveMaxHealth(member, extraFatigue = 0) {
+        if (!member) return 1;
+        const base = member.maxHealth || 5;
+        const totalFatigue = Math.min(100, Math.max(0, (member.fatigue || 0) + (extraFatigue || 0)));
+        return Math.max(1, Math.round(base * (1 - totalFatigue / 100)));
+    }
+
+    function getMemberCurrentPositionLabel(memberId) {
+        const idx = Array.isArray(ClubState.order) ? ClubState.order.indexOf(memberId) : -1;
+        return idx >= 0 ? POS_NAMES[idx] : '控え';
+    }
+
+    function getKachinukiPositionByRank(rank) {
+        const posLabelsByRank = ['大将', '副将', '中堅', '次鋒', '先鋒'];
+        return (rank >= 1 && rank <= 5) ? posLabelsByRank[rank - 1] : '控え';
+    }
+
+    function buildKachinukiPatterns(member) {
+        const stance = (member && (member.favStance || member.stance)) || 'chudan';
+        const name = (member && member.name) || '部員';
+        if (stance === 'jodan') {
+            return [
+                { stance: 'jodan', hint: `🔥【上段の構え】${name}は頭上に構え「上段面」を狙っている！`, isDanger: true, weights: { 面: 60, 小手: 25, 胴: 15, 防御: 0, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `⚖️【中段の構え】${name}は中段に戻りつつ「面」か「小手」を狙っている…`, isDanger: false, weights: { 面: 45, 小手: 35, 胴: 15, 防御: 5, 崩し: 0, 突き: 0 } },
+            ];
+        }
+        if (stance === 'waki') {
+            return [
+                { stance: 'waki', hint: `🌊【下段の構え】${name}は竹刀を低く構え「後の先防御」か「抜き胴」を狙っている！`, isDanger: false, weights: { 防御: 50, 胴: 30, 小手: 15, 面: 5, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `⚖️【中段の構え】${name}は間合いを測りながら鋭い「小手」を狙う！`, isDanger: false, weights: { 小手: 50, 防御: 25, 面: 15, 胴: 10, 崩し: 0, 突き: 0 } },
+            ];
+        }
+        return [
+            { stance: 'chudan', hint: `⚖️【中段の構え】${name}は真っ直ぐ「面」か「小手」を狙っている！`, isDanger: false, weights: { 面: 45, 小手: 30, 胴: 15, 防御: 10, 崩し: 0, 突き: 0 } },
+            { stance: 'chudan', hint: `🛡️【中段の構え】${name}は守りを固めつつ隙を伺っている…`, isDanger: false, weights: { 防御: 40, 面: 30, 小手: 20, 胴: 10, 崩し: 0, 突き: 0 } },
+        ];
+    }
+
+    function buildKachinukiQueue(orderMode = 'ladder') {
+        const members = Array.isArray(ClubState.members) ? [...ClubState.members] : [];
+        if (members.length < 2) return members.map((m) => m.id);
+
+        if (orderMode === 'power_asc') {
+            return members
+                .sort((a, b) => getMemberCombatPower(a) - getMemberCombatPower(b))
+                .map((m) => m.id);
+        }
+        if (orderMode === 'random') {
+            const shuffled = [...members];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled.map((m) => m.id);
+        }
+
+        // 'ladder'（下剋上順）：控え（戦力昇順）→ 先鋒(0) → 次鋒(1) → 中堅(2) → 副将(3) → 大将(4)
+        const orderIds = Array.isArray(ClubState.order) ? ClubState.order : [];
+        const inOrderSet = new Set(orderIds.filter(Boolean));
+        const benchAsc = members
+            .filter((m) => !inOrderSet.has(m.id))
+            .sort((a, b) => getMemberCombatPower(a) - getMemberCombatPower(b))
+            .map((m) => m.id);
+        const regularAsc = [0, 1, 2, 3, 4]
+            .map((idx) => orderIds[idx])
+            .filter((id) => id && members.some((m) => m.id === id));
+
+        const combined = [...benchAsc, ...regularAsc];
+        members.forEach((m) => {
+            if (!combined.includes(m.id)) combined.unshift(m.id);
+        });
+        return combined;
+    }
+
+    function createFreshKachinukiData(orderMode = 'ladder') {
+        const queue = buildKachinukiQueue(orderMode);
+        return {
+            phase: 'setup', // 'setup' | 'running' | 'finished'
+            orderMode: orderMode,
+            initialQueue: [...queue],
+            remainingQueue: [],
+            championId: null,
+            challengerId: null,
+            matchNumber: 0,
+            records: {},
+            logs: [],
+            rankings: [],
+            rewardGranted: false,
+        };
+    }
+
+    function isValidKachinukiData(kd) {
+        if (!kd || typeof kd !== 'object') return false;
+        const validIds = new Set(ClubState.members.map((m) => m.id));
+        if (kd.phase === 'running') {
+            if (!kd.championId || !kd.challengerId) return false;
+            if (!validIds.has(kd.championId) || !validIds.has(kd.challengerId)) return false;
+            if (Array.isArray(kd.remainingQueue) && kd.remainingQueue.some((id) => !validIds.has(id))) return false;
+        }
+        if (kd.phase === 'finished') {
+            if (!Array.isArray(kd.rankings) || kd.rankings.length === 0) return false;
+            if (kd.rankings.some((r) => !validIds.has(r.memberId))) return false;
+        }
+        return true;
+    }
+
+    function openKachinukiSelection() {
+        if (ClubState.members.length < 2) {
+            alert('部内勝ち抜き戦を開催するには、部員が2名以上必要です。');
+            return;
+        }
+        if (!ClubState.kachinukiData || !isValidKachinukiData(ClubState.kachinukiData) || ClubState.kachinukiData.phase !== 'running') {
+            ClubState.kachinukiData = createFreshKachinukiData('ladder');
+        }
+        ClubState.viewPhase = 'intraclub_kachinuki';
+        saveClubData();
+        renderClubUI();
+    }
+
+    function setKachinukiOrderMode(mode) {
+        if (!['ladder', 'power_asc', 'random'].includes(mode)) return;
+        ClubState.kachinukiData = createFreshKachinukiData(mode);
+        saveClubData();
+        renderClubUI();
+    }
+
+    function startKachinukiRun() {
+        const kd = ClubState.kachinukiData;
+        if (!kd || !Array.isArray(kd.initialQueue) || kd.initialQueue.length < 2) return;
+
+        const records = {};
+        kd.initialQueue.forEach((id) => {
+            records[id] = {
+                wins: 0,
+                eliminatedAt: null,
+                extraFatigue: 0,
+                growthText: '',
+            };
+        });
+
+        kd.phase = 'running';
+        kd.records = records;
+        kd.championId = kd.initialQueue[0];
+        kd.challengerId = kd.initialQueue[1];
+        kd.remainingQueue = kd.initialQueue.slice(2);
+        kd.matchNumber = 1;
+        kd.logs = [];
+        kd.rankings = [];
+        kd.rewardGranted = false;
+
+        saveClubData();
+        renderClubUI();
+    }
+
+    function simulateKachinukiSingleBout(deferRender = false) {
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running' || !kd.championId || !kd.challengerId) return;
+
+        const champ = ClubState.members.find((m) => m.id === kd.championId);
+        const chall = ClubState.members.find((m) => m.id === kd.challengerId);
+        if (!champ || !chall) return;
+
+        const champRec = kd.records[champ.id] || { wins: 0, eliminatedAt: null, extraFatigue: 0 };
+        const challRec = kd.records[chall.id] || { wins: 0, eliminatedAt: null, extraFatigue: 0 };
+
+        const calcBoutPower = (m, extraFatigue) => {
+            const sk = m.skills || { men: 10, kote: 10, do: 10, tsuki: 8 };
+            const condMod = (CONDITION_DATA[m.condition] && CONDITION_DATA[m.condition].statMod) || 1.0;
+            const raw = ((m.str || 10) * 1.2 + (m.agi || 10) * 1.3 + (m.spi || 10) * 1.1 + ((sk.men || 10) + (sk.kote || 10) + (sk.do || 10)) * 0.4) * condMod;
+            const totalFatigue = Math.min(100, (m.fatigue || 0) + (extraFatigue || 0));
+            const fatiguePenalty = Math.max(0.55, 1.0 - (totalFatigue / 100) * 0.38);
+            return raw * fatiguePenalty;
+        };
+
+        const pA = calcBoutPower(champ, champRec.extraFatigue);
+        const pB = calcBoutPower(chall, challRec.extraFatigue);
+        const winRateA = Math.min(0.92, Math.max(0.08, pA / Math.max(1, pA + pB)));
+
+        const pickMove = (m) => {
+            const sk = m.skills || {};
+            const pool = ['面', '面', '小手', '胴'];
+            if ((sk.tsuki || 0) >= 12) pool.push('突き');
+            return pool[Math.floor(Math.random() * pool.length)];
+        };
+
+        const champWins = Math.random() < winRateA;
+        const winner = champWins ? champ : chall;
+        const loser = champWins ? chall : champ;
+        const winningMove = pickMove(winner);
+
+        recordKachinukiOutcome(winner.id, loser.id, winningMove, false, deferRender);
+    }
+
+    function recordKachinukiOutcome(winnerId, loserId, winningMove, wasDraw = false, deferRender = false) {
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running') return;
+
+        const champ = ClubState.members.find((m) => m.id === kd.championId);
+        const chall = ClubState.members.find((m) => m.id === kd.challengerId);
+
+        if (wasDraw) {
+            kd.logs.unshift({
+                matchNumber: kd.matchNumber,
+                text: `第${kd.matchNumber}試合：${champ ? champ.name : '王者'} vs ${chall ? chall.name : '挑戦者'} は相打ち！延長再試合へ！`,
+                isDraw: true,
+            });
+            if (!deferRender) {
+                saveClubData();
+                renderClubUI();
+            }
+            return;
+        }
+
+        const winner = ClubState.members.find((m) => m.id === winnerId);
+        const loser = ClubState.members.find((m) => m.id === loserId);
+        if (!winner || !loser) return;
+
+        if (!kd.records[winnerId]) kd.records[winnerId] = { wins: 0, eliminatedAt: null, extraFatigue: 0, growthText: '' };
+        if (!kd.records[loserId]) kd.records[loserId] = { wins: 0, eliminatedAt: null, extraFatigue: 0, growthText: '' };
+
+        const isDefense = (winnerId === kd.championId);
+        kd.records[winnerId].wins += 1;
+        kd.records[winnerId].extraFatigue = Math.min(50, (kd.records[winnerId].extraFatigue || 0) + 10);
+        kd.records[loserId].eliminatedAt = kd.matchNumber;
+
+        const streak = kd.records[winnerId].wins;
+        const streakTag = streak >= 2 ? `（🔥 ${streak}人抜き！）` : (isDefense ? '（防衛！）' : '（王座奪取！）');
+        const totalParticipants = (kd.initialQueue && kd.initialQueue.length) || ClubState.members.length;
+        const loserRank = Math.max(2, totalParticipants - kd.matchNumber + 1);
+        const loserPos = getKachinukiPositionByRank(loserRank);
+
+        kd.logs.unshift({
+            matchNumber: kd.matchNumber,
+            winnerId: winnerId,
+            loserId: loserId,
+            winningMove: winningMove || '面',
+            streak: streak,
+            loserRank: loserRank,
+            loserPos: loserPos,
+            text: `第${kd.matchNumber}試合：${winner.name} が ${loser.name} に【${winningMove || '面'}】で一本勝ち！${streakTag}（${loser.name}：${loserRank}位・${loserPos}確定）`,
+            isDraw: false,
+        });
+
+        // 次の挑戦者がいれば連戦継続、いなければ終了＆順位確定
+        if (Array.isArray(kd.remainingQueue) && kd.remainingQueue.length > 0) {
+            kd.championId = winnerId;
+            kd.challengerId = kd.remainingQueue.shift();
+            kd.matchNumber += 1;
+        } else {
+            kd.championId = winnerId;
+            kd.challengerId = null;
+            finalizeKachinukiRankings();
+        }
+
+        if (!deferRender) {
+            saveClubData();
+            renderClubUI();
+        }
+    }
+
+    function finalizeKachinukiRankings() {
+        const kd = ClubState.kachinukiData;
+        if (!kd) return;
+
+        const finalWinnerId = kd.championId;
+        const allIds = (kd.initialQueue || []).filter((id) => ClubState.members.some((m) => m.id === id));
+
+        // 下剋上ラダー方式：最終勝者を1位（大将）とし、2位以下は「敗退した試合が遅い順（到達段位） → 勝ち抜き数降順 → 戦力降順」で確定
+        // （大将が最終戦で副将に1敗しても2位＝副将に1段下がるだけで、1敗で控えに転落しない）
+        const sortedIds = [...allIds].sort((a, b) => {
+            if (a === finalWinnerId) return -1;
+            if (b === finalWinnerId) return 1;
+            const recA = kd.records[a] || { wins: 0, eliminatedAt: 0 };
+            const recB = kd.records[b] || { wins: 0, eliminatedAt: 0 };
+            const elimA = recA.eliminatedAt || 0;
+            const elimB = recB.eliminatedAt || 0;
+            if (elimB !== elimA) return elimB - elimA;
+            if (recB.wins !== recA.wins) return recB.wins - recA.wins;
+            const memA = ClubState.members.find((m) => m.id === a);
+            const memB = ClubState.members.find((m) => m.id === b);
+            return getMemberCombatPower(memB) - getMemberCombatPower(memA);
+        });
+
+        // 同週初回のみ実戦経験ボーナスを付与（本編疲労度は増やさない）
+        const weekKey = `${ClubState.year}-${ClubState.month}-${ClubState.week}`;
+        const canGrantReward = (ClubState.lastKachinukiRewardKey !== weekKey);
+        if (canGrantReward) {
+            ClubState.lastKachinukiRewardKey = weekKey;
+            kd.rewardGranted = true;
+            playStatUpSound();
+        } else {
+            kd.rewardGranted = false;
+        }
+
+        const posLabelsByRank = ['大将', '副将', '中堅', '次鋒', '先鋒'];
+        kd.rankings = sortedIds.map((id, idx) => {
+            const m = ClubState.members.find((item) => item.id === id);
+            const rec = kd.records[id] || { wins: 0, eliminatedAt: null, extraFatigue: 0 };
+            const gains = [];
+
+            if (canGrantReward && m) {
+                const spiGain = growStat(m, 'base', 'spi', 1);
+                if (spiGain > 0) gains.push(`気魄+${spiGain}`);
+                if (idx === 0 || rec.wins >= 1) {
+                    const fav = getMemberFavoriteAttack(m);
+                    const skillGain = growStat(m, 'skill', fav, 1);
+                    if (skillGain > 0) gains.push(`${getMoveDisplayName(fav)}+${skillGain}`);
+                }
+                if (idx === 0) {
+                    improveCondition(m);
+                }
+            }
+
+            const growthText = gains.length > 0 ? gains.join(', ') : (canGrantReward ? '維持' : '今週付与済');
+            if (kd.records[id]) kd.records[id].growthText = growthText;
+
+            return {
+                rank: idx + 1,
+                memberId: id,
+                assignedPos: idx < 5 ? posLabelsByRank[idx] : '控え',
+                wins: rec.wins || 0,
+                eliminatedAt: rec.eliminatedAt,
+                isFinalWinner: id === finalWinnerId,
+                growthText: growthText,
+            };
+        });
+
+        kd.phase = 'finished';
+
+        const winnerMem = ClubState.members.find((m) => m.id === finalWinnerId);
+        const runnerUpMem = kd.rankings[1] ? ClubState.members.find((m) => m.id === kd.rankings[1].memberId) : null;
+        ClubState.activityLog.unshift(
+            `⚔️【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】部内勝ち抜き決定戦を実施！1位（大将）：${winnerMem ? winnerMem.name : '---'}${runnerUpMem ? `、2位（副将）：${runnerUpMem.name}` : ''} が頂点に立ちました！`
+        );
+    }
+
+    function launchKachinukiBout(mode = 'manual') {
+        clearKachinukiAutoSpectateTimers();
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running' || !kd.championId || !kd.challengerId) return;
+
+        if (mode === 'manual') {
+            ClubState.isKachinukiAutoSpectating = false;
+        }
+
+        const champ = ClubState.members.find((m) => m.id === kd.championId);
+        const chall = ClubState.members.find((m) => m.id === kd.challengerId);
+        if (!champ || !chall) return;
+
+        const isManual = (mode === 'manual');
+        const isCaptainChallenger = isManual && !!chall.isPlayer && !champ.isPlayer;
+        const leftMember = isCaptainChallenger ? chall : champ;
+        const rightMember = isCaptainChallenger ? champ : chall;
+
+        const leftRec = kd.records[leftMember.id] || { wins: 0, extraFatigue: 0 };
+        const rightRec = kd.records[rightMember.id] || { wins: 0, extraFatigue: 0 };
+
+        const leftTotalFatigue = Math.min(100, (leftMember.fatigue || 0) + (leftRec.extraFatigue || 0));
+        const rightTotalFatigue = Math.min(100, (rightMember.fatigue || 0) + (rightRec.extraFatigue || 0));
+
+        const defaultArmor = {
+            doStops: ['#1e293b', '#334155', '#475569', '#1e293b', '#0f172a'],
+            muneFill: '#0f172a',
+            muneStitch: 'rgba(56, 189, 248, 0.85)',
+            tareLine: 'rgba(56, 189, 248, 0.65)',
+        };
+
+        const rightStance = rightMember.favStance || rightMember.stance || 'chudan';
+        const leftRoleLabel = leftMember.id === kd.championId
+            ? (leftRec.wins > 0 ? `勝ち抜き中 (${leftRec.wins}勝)` : '先攻')
+            : '挑戦者';
+        const rightRoleLabel = rightMember.id === kd.championId
+            ? (rightRec.wins > 0 ? `勝ち抜き中 (${rightRec.wins}勝)` : '暫定王者')
+            : '挑戦者';
+
+        if (window.KendoGameEngine && window.KendoGameEngine.startCustomMatch) {
+            window.KendoGameEngine.startCustomMatch({
+                isIndividual: true,
+                isIntraClub: true,
+                isKachinuki: true,
+                isSpecialPractice: false,
+                isSpectating: (mode === 'spectate'),
+                roundName: '部内勝ち抜き決定戦',
+                boutPosName: `第${kd.matchNumber}試合`,
+                tournamentType: 'dojo',
+                playerData: {
+                    id: leftMember.id,
+                    face: leftMember.face,
+                    name: leftMember.name,
+                    grade: leftMember.grade || 1,
+                    schoolName: ClubState.schoolName,
+                    prefecture: ClubState.prefecture,
+                    roleTitle: `${leftMember.isPlayer ? '主将・' : ''}${leftRoleLabel}`,
+                    baseMaxHealth: leftMember.maxHealth || 6,
+                    maxHealth: getKachinukiEffectiveMaxHealth(leftMember, leftRec.extraFatigue),
+                    fatigue: leftTotalFatigue,
+                    initialKiai: 0,
+                    favStance: leftMember.favStance || 'chudan',
+                    skills: leftMember.skills,
+                    specialTechnique: leftMember.specialTechnique,
+                    str: leftMember.str,
+                    agi: leftMember.agi,
+                    spi: leftMember.spi,
+                    armorTheme: leftMember.armorTheme || defaultArmor,
+                },
+                enemyData: {
+                    id: rightMember.id,
+                    face: rightMember.face,
+                    originalMember: rightMember,
+                    name: `${ClubState.schoolName}・${rightMember.name}`,
+                    schoolName: ClubState.schoolName,
+                    prefecture: ClubState.prefecture,
+                    shortName: rightMember.name,
+                    grade: rightMember.grade || 1,
+                    role: `${rightMember.grade || 1}年・${rightRoleLabel}`,
+                    rank: '',
+                    styleTag: `${rightStance === 'jodan' ? '上段' : rightStance === 'waki' ? '下段の構え' : '中段'}の気迫`,
+                    baseMaxHealth: rightMember.maxHealth || 6,
+                    maxHealth: getKachinukiEffectiveMaxHealth(rightMember, rightRec.extraFatigue),
+                    fatigue: rightTotalFatigue,
+                    initialKiai: 0,
+                    str: rightMember.str,
+                    agi: rightMember.agi,
+                    spi: rightMember.spi,
+                    skills: rightMember.skills,
+                    specialTechnique: rightMember.specialTechnique,
+                    introQuote: `「レギュラーの座は譲らない！全力で一本を奪いにいく！」`,
+                    armorTheme: rightMember.armorTheme || defaultArmor,
+                    patterns: buildKachinukiPatterns(rightMember),
+                },
+                onMatchEnd: function (result) {
+                    const isDraw = result.winner === 'draw';
+                    if (isDraw) {
+                        recordKachinukiOutcome(null, null, '相打ち', true, false);
+                    } else {
+                        const leftWon = (result.winner === 'player');
+                        const winnerId = leftWon ? leftMember.id : rightMember.id;
+                        const loserId = leftWon ? rightMember.id : leftMember.id;
+                        recordKachinukiOutcome(winnerId, loserId, result.winningMove || '面', false, false);
+                    }
+
+                    if (window.KendoBGM && window.KendoBGM.stop) {
+                        window.KendoBGM.stop();
+                    }
+                    if (window.KendoGameEngine && window.KendoGameEngine.showClubScreen) {
+                        window.KendoGameEngine.showClubScreen();
+                    }
+                    const curKd = ClubState.kachinukiData;
+                    if (!curKd || curKd.phase !== 'running') {
+                        ClubState.isKachinukiAutoSpectating = false;
+                        clearKachinukiAutoSpectateTimers();
+                    }
+                    renderClubUI();
+                    if (ClubState.isKachinukiAutoSpectating && curKd && curKd.phase === 'running') {
+                        startKachinukiAutoSpectateCountdown();
+                    }
+                },
+            });
+        }
+    }
+
+    function skipKachinukiToCaptain() {
+        clearKachinukiAutoSpectateTimers();
+        ClubState.isKachinukiAutoSpectating = false;
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running') return;
+        const captain = ClubState.members.find((m) => m.isPlayer);
+        const captainId = captain ? captain.id : null;
+
+        let guard = 0;
+        while (kd.phase === 'running' && guard < 100) {
+            if (captainId && (kd.championId === captainId || kd.challengerId === captainId)) {
+                break;
+            }
+            simulateKachinukiSingleBout(true);
+            guard++;
+        }
+        saveClubData();
+        renderClubUI();
+    }
+
+    function skipKachinukiAll() {
+        clearKachinukiAutoSpectateTimers();
+        ClubState.isKachinukiAutoSpectating = false;
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'running') return;
+
+        let guard = 0;
+        while (kd.phase === 'running' && guard < 100) {
+            simulateKachinukiSingleBout(true);
+            guard++;
+        }
+        saveClubData();
+        renderClubUI();
+    }
+
+    function applyKachinukiResult(applyType = 'both') {
+        clearKachinukiAutoSpectateTimers();
+        ClubState.isKachinukiAutoSpectating = false;
+        const kd = ClubState.kachinukiData;
+        if (!kd || kd.phase !== 'finished' || !Array.isArray(kd.rankings)) {
+            ClubState.viewPhase = 'dashboard';
+            saveClubData();
+            renderClubUI();
+            return;
+        }
+
+        const rankedIds = kd.rankings.map((r) => r.memberId).filter((id) => ClubState.members.some((m) => m.id === id));
+
+        if (applyType === 'both' || applyType === 'team') {
+            const newOrder = [null, null, null, null, null];
+            const slotMapping = [4, 3, 2, 1, 0];
+            slotMapping.forEach((slotIdx, rankIdx) => {
+                if (rankedIds[rankIdx]) {
+                    newOrder[slotIdx] = rankedIds[rankIdx];
+                }
+            });
+            ClubState.order = newOrder;
+            sanitizeOrder();
+        }
+
+        if (applyType === 'both' || applyType === 'individual') {
+            ClubState.individualEntryIds = rankedIds.slice(0, 2);
+            cleanupIndividualEntryIds();
+        }
+
+        if (applyType === 'both') {
+            ClubState.activityLog.unshift(`🏆【部内決定戦 反映】団体戦オーダー（大将〜先鋒）および個人戦代表（上位2名）を更新しました！`);
+        } else if (applyType === 'team') {
+            ClubState.activityLog.unshift(`⚔️【部内決定戦 反映】団体戦オーダー（大将〜先鋒）を決定戦の順位に更新しました！`);
+        } else if (applyType === 'individual') {
+            const names = ClubState.individualEntryIds
+                .map((id) => ClubState.members.find((m) => m.id === id)?.name)
+                .filter(Boolean)
+                .join('・');
+            ClubState.activityLog.unshift(`🎯【部内決定戦 反映】個人戦代表を【${names}】に決定しました！`);
+        }
+
+        ClubState.kachinukiData = null;
+        ClubState.viewPhase = 'dashboard';
+        saveClubData();
+        renderClubUI();
+    }
+
+    function cancelKachinukiSelection() {
+        clearKachinukiAutoSpectateTimers();
+        const kd = ClubState.kachinukiData;
+        if (kd && kd.phase === 'running') {
+            if (!confirm('進行中の部内勝ち抜き戦を中断して道場へ戻りますか？（現在の途中経過は破棄されます）')) {
+                if (ClubState.isKachinukiAutoSpectating) {
+                    startKachinukiAutoSpectateCountdown();
+                }
+                return;
+            }
+        }
+        ClubState.isKachinukiAutoSpectating = false;
+        ClubState.kachinukiData = null;
+        ClubState.viewPhase = 'dashboard';
+        saveClubData();
+        renderClubUI();
+    }
+
+    function renderKachinukiScreen(container) {
+        if (!ClubState.kachinukiData || !isValidKachinukiData(ClubState.kachinukiData)) {
+            ClubState.kachinukiData = createFreshKachinukiData('ladder');
+        }
+        const kd = ClubState.kachinukiData;
+        const memberCount = ClubState.members.length;
+        const totalScheduledBouts = Math.max(1, (kd.initialQueue ? kd.initialQueue.length : memberCount) - 1);
+
+        // ── 1. 準備画面 (setup) ──
+        if (kd.phase === 'setup') {
+            const queueHtml = (kd.initialQueue || []).map((id, idx) => {
+                const m = ClubState.members.find((item) => item.id === id);
+                if (!m) return '';
+                const curPos = getMemberCurrentPositionLabel(m.id);
+                const cond = CONDITION_DATA[m.condition] || CONDITION_DATA.normal;
+                return `
+                    <div class="kachinuki-setup-card ${m.isPlayer ? 'is-player' : ''}">
+                        <span class="k-order-num">${idx + 1}番手</span>
+                        <div class="student-photo-frame" onclick="window.KendoClub.showMemberHandbook('${m.id}')" title="生徒手帳を見る">
+                            ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(m, 40, 53, { withFrame: true }) : ''}
+                        </div>
+                        <div class="k-setup-info">
+                            <div class="k-setup-name-row">
+                                <strong>${escapeHtml(m.name)}</strong>
+                                ${m.isPlayer ? '<span class="k-cap-pill">主将</span>' : ''}
+                            </div>
+                            <div class="k-setup-meta">
+                                <span>${m.grade}年 / 現:${curPos}</span>
+                                <span>戦力:${Math.round(getMemberCombatPower(m))}</span>
+                                <span class="${cond.textClass}">${cond.icon}${cond.label}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="kachinuki-view">
+                    <div class="kachinuki-header">
+                        <div class="kachinuki-title-col">
+                            <span class="kachinuki-eyebrow">🥋 週消費なし・本編疲労なし</span>
+                            <h3>⚔️ 部内勝ち抜き戦（出場選手・序列決定戦）</h3>
+                            <p>下位から順に上の席を懸けて戦う<strong>下剋上ラダー方式</strong>！最後まで勝ち残った者が<strong>【大将】</strong>、最終決戦の敗者が<strong>【副将】</strong>、以下「敗退が遅い順（到達した段位）」で序列が確定します（大将が副将に負けても2位＝副将に1段下がるだけで、1敗で控えには落ちません）。</p>
+                        </div>
+                        <button type="button" class="btn-kachinuki-back" onclick="window.KendoClub.cancelKachinukiSelection()">
+                            ⬅️ 道場へ戻る
+                        </button>
+                    </div>
+
+                    <div class="kachinuki-setup-panel">
+                        <div class="kachinuki-mode-row">
+                            <span class="k-mode-label">📋 出場順の並び替え:</span>
+                            <div class="k-mode-btn-group">
+                                <button type="button" class="btn-k-mode ${kd.orderMode === 'ladder' ? 'active' : ''}" onclick="window.KendoClub.setKachinukiOrderMode('ladder')">
+                                    🔥 下剋上順（控え・先鋒→大将）
+                                </button>
+                                <button type="button" class="btn-k-mode ${kd.orderMode === 'power_asc' ? 'active' : ''}" onclick="window.KendoClub.setKachinukiOrderMode('power_asc')">
+                                    📈 戦力昇順
+                                </button>
+                                <button type="button" class="btn-k-mode ${kd.orderMode === 'random' ? 'active' : ''}" onclick="window.KendoClub.setKachinukiOrderMode('random')">
+                                    🎲 ランダム抽選
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="kachinuki-rule-chips">
+                            <span>👥 参加部員: <strong>${kd.initialQueue.length}名</strong>（全${totalScheduledBouts}試合）</span>
+                            <span>🔥 連戦ルール: 勝者は部内戦内のみ1勝ごとに疲労+10%</span>
+                            <span>✨ 成長ボーナス: 同週1回まで実戦経験UP</span>
+                        </div>
+
+                        <div class="kachinuki-setup-grid">
+                            ${queueHtml}
+                        </div>
+
+                        <div class="kachinuki-setup-footer">
+                            <button type="button" class="btn-kachinuki-start pulse-gold" onclick="window.KendoClub.startKachinukiRun()">
+                                ⚔️ 部内勝ち抜き戦を開始する！
+                            </button>
+                            <button type="button" class="btn-kachinuki-auto-start" onclick="window.KendoClub.startKachinukiAutoSpectateRun()">
+                                👀 全試合を自動で連続観戦する！
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        // ── 2. 進行画面 (running) ──
+        if (kd.phase === 'running') {
+            const champ = ClubState.members.find((m) => m.id === kd.championId);
+            const chall = ClubState.members.find((m) => m.id === kd.challengerId);
+            const champRec = (champ && kd.records[champ.id]) || { wins: 0, extraFatigue: 0 };
+            const challRec = (chall && kd.records[chall.id]) || { wins: 0, extraFatigue: 0 };
+
+            const isCaptainBout = !!(champ && champ.isPlayer) || !!(chall && chall.isPlayer);
+            const isChampionUnlocked = isCaptainAutoUnlocked();
+            const captain = ClubState.members.find((m) => m.isPlayer);
+            const captainStillWaiting = !!(captain && Array.isArray(kd.remainingQueue) && kd.remainingQueue.includes(captain.id));
+
+            const renderFighterCard = (m, rec, sideLabel, isChampSide) => {
+                if (!m) return '';
+                const cond = CONDITION_DATA[m.condition] || CONDITION_DATA.normal;
+                const effHp = getKachinukiEffectiveMaxHealth(m, rec.extraFatigue);
+                const totalFat = Math.min(100, (m.fatigue || 0) + (rec.extraFatigue || 0));
+                return `
+                    <div class="kachinuki-fighter-box ${isChampSide ? 'is-champ' : 'is-challenger'} ${m.isPlayer ? 'is-player' : ''}">
+                        <div class="k-fighter-role-row">
+                            <span class="k-side-badge ${isChampSide ? 'red' : 'white'}">${sideLabel}</span>
+                            ${rec.wins > 0 ? `<span class="kachinuki-streak-badge">🔥 ${rec.wins}人抜き中</span>` : ''}
+                            ${m.isPlayer ? '<span class="k-cap-pill">主将・あなた</span>' : ''}
+                        </div>
+                        <div class="k-fighter-main">
+                            <div class="student-photo-frame" onclick="window.KendoClub.showMemberHandbook('${m.id}')" title="生徒手帳を見る">
+                                ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(m, 64, 85, { withFrame: true }) : ''}
+                            </div>
+                            <div class="k-fighter-details">
+                                <strong class="k-fighter-name">${escapeHtml(m.name)}</strong>
+                                <div class="k-fighter-sub">${m.grade}年 / 現:${getMemberCurrentPositionLabel(m.id)} / 構え:${m.favStance === 'jodan' ? '上段' : m.favStance === 'waki' ? '下段' : '中段'}</div>
+                                <div class="k-fighter-stats">
+                                    <span>⚔️ 戦力: <strong>${Math.round(getMemberCombatPower(m))}</strong></span>
+                                    <span class="${cond.textClass}">${cond.icon} ${cond.label}</span>
+                                </div>
+                                <div class="k-fighter-hp">
+                                    <span>❤️ HP: <strong>${effHp}/${m.maxHealth}</strong></span>
+                                    <span class="k-fatigue-note">(疲労 ${totalFat}%${rec.extraFatigue > 0 ? ` / 連戦+${rec.extraFatigue}%` : ''})</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            };
+
+            let controlsHtml = '';
+            if (ClubState.isKachinukiAutoSpectating) {
+                controlsHtml = `
+                    <div class="kachinuki-control-box is-auto-spectating ${isCaptainBout ? 'is-captain' : ''}">
+                        <div class="k-control-prompt">
+                            👀 【第${kd.matchNumber}試合】全試合自動連続観戦中（${escapeHtml(champ ? champ.name : '')} vs ${escapeHtml(chall ? chall.name : '')}） — <strong id="kachinukiAutoSpectateCountdown">3秒後</strong>に立ち合い開始…
+                        </div>
+                        <div class="k-control-btns">
+                            <button type="button" class="btn-sim-spectate pulse-btn" onclick="window.KendoClub.launchKachinukiSpectateImmediate()">
+                                ▶️ 今すぐ観戦開始
+                            </button>
+                            <button type="button" class="btn-sim-pause" onclick="window.KendoClub.pauseKachinukiAutoSpectate()">
+                                ⏸️ 自動観戦を一時停止
+                            </button>
+                            ${isCaptainBout ? `
+                                <button type="button" class="btn-enter-player-bout highlight-gold" onclick="window.KendoClub.launchKachinukiBout('manual')">
+                                    ⚔️ 自分で立ち合う
+                                </button>
+                            ` : ''}
+                            <button type="button" class="btn-sim-next" onclick="window.KendoClub.stepKachinukiInstant()">
+                                ⚡ 結果を即時判定
+                            </button>
+                            <button type="button" class="btn-k-skip-all" onclick="window.KendoClub.skipKachinukiAll()">
+                                ⏩ 残り全試合を一括判定
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (isCaptainBout) {
+                controlsHtml = `
+                    <div class="kachinuki-control-box is-captain">
+                        <div class="k-control-prompt">🔥 【第${kd.matchNumber}試合】主将の出番です！自ら一本を奪い、上位の座を掴み取れ！</div>
+                        <div class="k-control-btns">
+                            <button type="button" class="btn-enter-player-bout highlight-gold" onclick="window.KendoClub.launchKachinukiBout('manual')">
+                                ⚔️ 自分で立ち合う
+                            </button>
+                            <button type="button" class="btn-sim-spectate pulse-btn" onclick="window.KendoClub.startKachinukiAutoSpectate()">
+                                👀 全試合を自動観戦
+                            </button>
+                            ${isChampionUnlocked ? `
+                                <button type="button" class="btn-k-skip-cap" onclick="window.KendoClub.launchKachinukiBout('spectate')">
+                                    👀 この1試合のみ観戦
+                                </button>
+                            ` : ''}
+                            <button type="button" class="btn-sim-next" onclick="window.KendoClub.stepKachinukiInstant()">
+                                ⚡ 結果を即時判定
+                            </button>
+                            <button type="button" class="btn-k-skip-all" onclick="window.KendoClub.skipKachinukiAll()">
+                                ⏩ 残り全試合を一括判定
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                controlsHtml = `
+                    <div class="kachinuki-control-box">
+                        <div class="k-control-prompt">⚔️ 【第${kd.matchNumber}試合】${escapeHtml(champ ? champ.name : '')} vs ${escapeHtml(chall ? chall.name : '')} — 進行方法を選択</div>
+                        <div class="k-control-btns">
+                            <button type="button" class="btn-sim-spectate pulse-btn" onclick="window.KendoClub.startKachinukiAutoSpectate()">
+                                👀 全試合を自動観戦
+                            </button>
+                            <button type="button" class="btn-k-skip-cap" onclick="window.KendoClub.launchKachinukiBout('spectate')">
+                                👀 この1試合のみ観戦
+                            </button>
+                            <button type="button" class="btn-sim-next" onclick="window.KendoClub.stepKachinukiInstant()">
+                                ⚡ 結果を即時判定
+                            </button>
+                            ${captainStillWaiting ? `
+                                <button type="button" class="btn-k-skip-cap" onclick="window.KendoClub.skipKachinukiToCaptain()">
+                                    ⏭️ 主将の出番まで一括判定
+                                </button>
+                            ` : ''}
+                            <button type="button" class="btn-k-skip-all" onclick="window.KendoClub.skipKachinukiAll()">
+                                ⏩ 残り全試合を一括判定
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const waitingChipsHtml = (kd.remainingQueue || []).length > 0
+                ? kd.remainingQueue.map((id, idx) => {
+                    const m = ClubState.members.find((item) => item.id === id);
+                    if (!m) return '';
+                    return `
+                        <div class="kachinuki-queue-chip ${m.isPlayer ? 'is-player' : ''}">
+                            <span class="k-chip-idx">次${idx + 1}</span>
+                            <strong>${escapeHtml(m.name)}</strong>
+                            <span class="k-chip-meta">${m.grade}年 / 戦力${Math.round(getMemberCombatPower(m))}</span>
+                        </div>
+                    `;
+                }).join('')
+                : '<span class="k-queue-empty">🏆 これが最終決戦です！（この試合の勝者が1位・大将となります）</span>';
+
+            const totalParticipants = (kd.initialQueue && kd.initialQueue.length) || memberCount;
+            const isFinalBout = (kd.remainingQueue || []).length === 0;
+            const currentLoserRank = Math.max(2, totalParticipants - kd.matchNumber + 1);
+            const currentLoserPos = getKachinukiPositionByRank(currentLoserRank);
+            const stakesText = isFinalBout
+                ? '🏆 最終決戦！勝者＝1位（大将）／ 敗者＝2位（副将）確定！'
+                : `⚔️ この試合の敗者は「${currentLoserRank}位（${currentLoserPos}）」確定！勝者はさらに上位の席へ挑戦！`;
+
+            const eliminatedList = Object.keys(kd.records || {})
+                .filter((id) => kd.records[id] && kd.records[id].eliminatedAt !== null)
+                .sort((a, b) => (kd.records[b].eliminatedAt - kd.records[a].eliminatedAt) || (kd.records[b].wins - kd.records[a].wins));
+
+            const eliminatedHtml = eliminatedList.length > 0
+                ? eliminatedList.map((id) => {
+                    const m = ClubState.members.find((item) => item.id === id);
+                    const r = kd.records[id];
+                    if (!m) return '';
+                    const fixedRank = Math.max(2, totalParticipants - r.eliminatedAt + 1);
+                    const fixedPos = getKachinukiPositionByRank(fixedRank);
+                    return `
+                        <div class="kachinuki-elim-chip">
+                            <span class="k-elim-pos">${fixedRank}位・${fixedPos}</span>
+                            <strong>${escapeHtml(m.name)}</strong>
+                            <span class="k-elim-wins">${r.wins}勝（第${r.eliminatedAt}試合敗退）</span>
+                        </div>
+                    `;
+                }).join('')
+                : '<span class="k-queue-empty">まだ敗退者はいません</span>';
+
+            const logsHtml = (kd.logs || []).length > 0
+                ? kd.logs.map((entry) => `<li class="${entry.isDraw ? 'is-draw' : ''}">${escapeHtml(entry.text)}</li>`).join('')
+                : '<li class="k-log-empty">第1試合の開始を待っています…</li>';
+
+            container.innerHTML = `
+                <div class="kachinuki-view">
+                    <div class="kachinuki-header">
+                        <div class="kachinuki-title-col">
+                            <span class="kachinuki-eyebrow">⚔️ 第${kd.matchNumber}試合 / 全${totalScheduledBouts}試合</span>
+                            <h3>🥋 部内勝ち抜き戦 — 下剋上ラダー進行中</h3>
+                            <div class="kachinuki-stakes-pill ${isFinalBout ? 'is-final' : ''}">${stakesText}</div>
+                        </div>
+                        <button type="button" class="btn-kachinuki-back" onclick="window.KendoClub.cancelKachinukiSelection()">
+                            ✕ 中断して道場へ
+                        </button>
+                    </div>
+
+                    <div class="kachinuki-arena-card">
+                        ${renderFighterCard(champ, champRec, champRec.wins > 0 ? '赤・勝ち抜き王者' : '赤・先攻', true)}
+                        <div class="kachinuki-vs-badge">VS</div>
+                        ${renderFighterCard(chall, challRec, '白・挑戦者', false)}
+                    </div>
+
+                    ${controlsHtml}
+
+                    <div class="kachinuki-status-panels">
+                        <div class="kachinuki-sub-panel">
+                            <h4>⏳ 待機中の挑戦者（残り ${(kd.remainingQueue || []).length}名）</h4>
+                            <div class="kachinuki-queue-strip">${waitingChipsHtml}</div>
+                        </div>
+                        <div class="kachinuki-sub-panel">
+                            <h4>📋 敗退済み・勝ち抜き記録</h4>
+                            <div class="kachinuki-queue-strip">${eliminatedHtml}</div>
+                        </div>
+                    </div>
+
+                    <div class="kachinuki-log-panel">
+                        <h4>📜 部内勝ち抜き戦 対戦記録</h4>
+                        <ul class="kachinuki-log-list">${logsHtml}</ul>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        // ── 3. 最終結果・序列確定画面 (finished) ──
+        const rankings = kd.rankings || [];
+        const topWinner = rankings[0] ? ClubState.members.find((m) => m.id === rankings[0].memberId) : null;
+        let maxWinsEntry = null;
+        rankings.forEach((r) => {
+            if (!maxWinsEntry || r.wins > maxWinsEntry.wins) maxWinsEntry = r;
+        });
+        const mvpMember = maxWinsEntry ? ClubState.members.find((m) => m.id === maxWinsEntry.memberId) : null;
+
+        const rankingRowsHtml = rankings.map((r) => {
+            const m = ClubState.members.find((item) => item.id === r.memberId);
+            if (!m) return '';
+            const isIndivCandidate = r.rank <= 2;
+            const posBadgeClass = r.rank === 1 ? 'pos-gold' : (r.rank <= 5 ? 'pos-reg' : 'pos-bench');
+            return `
+                <tr class="${m.isPlayer ? 'is-player-row' : ''} ${r.rank === 1 ? 'is-winner-row' : ''}">
+                    <td class="k-col-rank"><strong>${r.rank}位</strong></td>
+                    <td class="k-col-pos">
+                        <span class="k-pos-pill ${posBadgeClass}">${r.assignedPos}</span>
+                        ${isIndivCandidate ? '<span class="member-indiv-entry-badge">🎯 個人代表候補</span>' : ''}
+                    </td>
+                    <td class="k-col-member">
+                        <div class="k-table-member-cell">
+                            <div class="student-photo-frame" onclick="window.KendoClub.showMemberHandbook('${m.id}')" title="生徒手帳を見る">
+                                ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(m, 34, 45, { withFrame: true }) : ''}
+                            </div>
+                            <div>
+                                <strong>${escapeHtml(m.name)}</strong> ${m.isPlayer ? '<span class="k-cap-pill">主将</span>' : ''}
+                                <div class="k-table-sub">${m.grade}年 / 戦力:${Math.round(getMemberCombatPower(m))}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="k-col-wins">
+                        <strong>${r.wins}勝</strong>
+                        <span class="k-table-sub">${r.isFinalWinner ? '👑 最終勝者' : `第${r.eliminatedAt || '-'}試合敗退`}</span>
+                    </td>
+                    <td class="k-col-growth"><span class="k-growth-pill">${escapeHtml(r.growthText || '維持')}</span></td>
+                </tr>
+            `;
+        }).join('');
+
+        const logsHtml = (kd.logs || []).map((entry) => `<li>${escapeHtml(entry.text)}</li>`).join('');
+
+        container.innerHTML = `
+            <div class="kachinuki-view">
+                <div class="kachinuki-header is-finished">
+                    <div class="kachinuki-title-col">
+                        <span class="kachinuki-eyebrow">🏆 部内勝ち抜き戦 決着！</span>
+                        <h3>👑 新序列・大会出場選手 決定結果</h3>
+                    </div>
+                </div>
+
+                <div class="kachinuki-result-hero">
+                    <div class="k-hero-card gold">
+                        <span class="k-hero-label">👑 最終勝者（大将内定）</span>
+                        <strong>${topWinner ? escapeHtml(topWinner.name) : '---'}</strong>
+                        <span>${rankings[0] ? `${rankings[0].wins}勝 / 最後まで勝ち残り！` : ''}</span>
+                    </div>
+                    <div class="k-hero-card mvp">
+                        <span class="k-hero-label">🔥 最多勝ち抜き賞</span>
+                        <strong>${mvpMember ? escapeHtml(mvpMember.name) : '---'}</strong>
+                        <span>${maxWinsEntry ? `通算 ${maxWinsEntry.wins}人抜き` : ''}</span>
+                    </div>
+                </div>
+
+                <div class="kachinuki-ranking-wrap">
+                    <table class="kachinuki-ranking-table">
+                        <thead>
+                            <tr>
+                                <th>順位</th>
+                                <th>決定ポジション</th>
+                                <th>部員</th>
+                                <th>戦績</th>
+                                <th>実戦成長</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rankingRowsHtml}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="kachinuki-apply-actions">
+                    <div class="k-apply-note">
+                        💡 決定戦の結果を大会の出場登録に反映できます（カレンダーの週は進まず、本編疲労も増えません）。
+                    </div>
+                    <div class="k-apply-btn-grid">
+                        <button type="button" class="btn-k-apply-primary pulse-gold" onclick="window.KendoClub.applyKachinukiResult('both')">
+                            🏆 団体戦オーダー ＆ 個人戦代表（上位2名）に反映
+                        </button>
+                        <button type="button" class="btn-k-apply-sub" onclick="window.KendoClub.applyKachinukiResult('team')">
+                            ⚔️ 団体戦オーダー（大将〜先鋒）のみ反映
+                        </button>
+                        <button type="button" class="btn-k-apply-sub" onclick="window.KendoClub.applyKachinukiResult('individual')">
+                            🎯 個人戦代表（上位2名）のみ反映
+                        </button>
+                        <button type="button" class="btn-k-apply-cancel" onclick="window.KendoClub.applyKachinukiResult('none')">
+                            📋 変更せず道場へ戻る
+                        </button>
+                    </div>
+                </div>
+
+                <div class="kachinuki-log-panel">
+                    <h4>📜 全試合ログ</h4>
+                    <ul class="kachinuki-log-list">${logsHtml}</ul>
+                </div>
+            </div>
+        `;
+    }
+
+    // ───────────────────────────────────────────
     // グローバル公開インターフェース (window.KendoClub)
     // ───────────────────────────────────────────
     window.ClubState = ClubState;
@@ -8864,6 +10334,64 @@
         openOrderEditor: function () {
             ClubState.viewPhase = 'order_edit';
             renderClubUI();
+        },
+
+        openKachinukiSelection: function () {
+            openKachinukiSelection();
+        },
+
+        setKachinukiOrderMode: function (mode) {
+            setKachinukiOrderMode(mode);
+        },
+
+        startKachinukiRun: function () {
+            startKachinukiRun();
+        },
+
+        startKachinukiAutoSpectateRun: function () {
+            startKachinukiAutoSpectateRun();
+        },
+
+        startKachinukiAutoSpectate: function () {
+            startKachinukiAutoSpectate();
+        },
+
+        pauseKachinukiAutoSpectate: function () {
+            pauseKachinukiAutoSpectate();
+        },
+
+        launchKachinukiSpectateImmediate: function () {
+            launchKachinukiSpectateImmediate();
+        },
+
+        stopKachinukiAutoSpectateAndSkipToCaptain: function () {
+            stopKachinukiAutoSpectateAndSkipToCaptain();
+        },
+
+        launchKachinukiBout: function (mode) {
+            launchKachinukiBout(mode);
+        },
+
+        stepKachinukiInstant: function () {
+            clearKachinukiAutoSpectateTimers();
+            ClubState.isKachinukiAutoSpectating = false;
+            simulateKachinukiSingleBout(false);
+        },
+
+        skipKachinukiToCaptain: function () {
+            skipKachinukiToCaptain();
+        },
+
+        skipKachinukiAll: function () {
+            skipKachinukiAll();
+        },
+
+        applyKachinukiResult: function (applyType) {
+            applyKachinukiResult(applyType);
+        },
+
+        cancelKachinukiSelection: function () {
+            cancelKachinukiSelection();
         },
 
         closeOrderEditor: function () {
@@ -9925,9 +11453,38 @@
             ClubState.matchSimMobileTab = tab;
             const el = document.querySelector('.match-simulator-view');
             if (el) el.setAttribute('data-mobile-tab', tab);
-            document.querySelectorAll('.match-sim-mobile-tabs .club-mobile-tab').forEach((btn, idx) => {
-                btn.classList.toggle('active', (idx === 0 && tab === 'board') || (idx === 1 && tab === 'log'));
+            document.querySelectorAll('.match-sim-mobile-tabs .club-mobile-tab').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
             });
+        },
+
+        // 🔍 トーナメント表を全画面モーダルで拡大表示
+        openBracketModal: function () {
+            const existing = document.getElementById('bracketZoomModal');
+            if (existing) existing.remove();
+            const srcGrid = document.querySelector('.tournament-bracket-card .tournament-bracket-grid');
+            if (!srcGrid) return;
+
+            const modal = document.createElement('div');
+            modal.id = 'bracketZoomModal';
+            modal.className = 'info-modal-backdrop bracket-zoom-modal';
+            modal.innerHTML = `
+                <div class="info-modal-card bracket-zoom-card" onclick="event.stopPropagation()">
+                    <div class="info-modal-header">
+                        <h3>📜 トーナメント表（拡大表示）</h3>
+                        <button type="button" class="btn-info-modal-close" onclick="window.KendoClub.closeBracketModal()">✕</button>
+                    </div>
+                    <div class="bracket-zoom-body"></div>
+                </div>
+            `;
+            modal.querySelector('.bracket-zoom-body').appendChild(srcGrid.cloneNode(true));
+            modal.addEventListener('click', () => window.KendoClub.closeBracketModal());
+            document.body.appendChild(modal);
+        },
+
+        closeBracketModal: function () {
+            const modal = document.getElementById('bracketZoomModal');
+            if (modal) modal.remove();
         },
     };
 
