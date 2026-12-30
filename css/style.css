@@ -3205,6 +3205,21 @@ button.reset-btn:hover:not(:disabled) {
     box-shadow: 0 0 16px rgba(245, 158, 11, 0.22);
 }
 
+.member-captain-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.4));
+    border: 1px solid rgba(250, 204, 21, 0.8);
+    color: #fef08a;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.28);
+    white-space: nowrap;
+}
+
 .member-ih-badge {
     display: inline-flex;
     align-items: center;
@@ -5243,10 +5258,14 @@ button.reset-btn:hover:not(:disabled) {
     background: rgba(15, 23, 42, 0.95);
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: 18px;
-    padding: 24px 20px;
+    padding: 20px 18px 14px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     animation: fadeIn 0.3s ease;
 }
 
@@ -5313,6 +5332,8 @@ button.reset-btn:hover:not(:disabled) {
 
 .history-table-wrap {
     text-align: left;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .history-table-wrap h3 {
@@ -5350,6 +5371,11 @@ button.reset-btn:hover:not(:disabled) {
 .history-actions {
     display: flex;
     justify-content: center;
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0 4px;
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.98) 70%, rgba(15, 23, 42, 0));
+    z-index: 2;
 }
 
 /* ヘッダー右側の戦績ボタン */
@@ -7191,8 +7217,8 @@ button.reset-btn:hover:not(:disabled) {
     margin: 0 auto;
     padding: 8px 12px;
     box-sizing: border-box;
-    height: calc(100vh - 16px);
-    max-height: 960px;
+    height: 100%;
+    max-height: none;
     display: flex;
     flex-direction: column;
     animation: fadeInCeremony 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -7273,31 +7299,31 @@ button.reset-btn:hover:not(:disabled) {
     cursor: zoom-in;
 }
 
-/* 下部: 無駄な引き延ばしをなくし、コンテンツにジャストフィット */
+/* 下部: 縦の余白に合わせて自然に広がり、不要な枠内スクロールを防ぐ */
 .event-bottom-area {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    overflow: hidden;
+    gap: 8px;
+    overflow: visible;
 }
 
 .event-bottom-grid {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
     display: grid;
     grid-template-columns: 46% 54%;
     gap: 12px;
-    max-height: 190px;
-    overflow: hidden;
+    max-height: none;
+    overflow: visible;
 }
 
 .event-bottom-left {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     min-height: 0;
-    max-height: 190px;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
     padding-right: 2px;
 }
 
@@ -7314,9 +7340,9 @@ button.reset-btn:hover:not(:disabled) {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    max-height: 190px;
-    height: 100%;
-    overflow: hidden;
+    max-height: none;
+    height: auto;
+    overflow: visible;
 }
 
 .event-art-zoom-badge {
@@ -7820,7 +7846,28 @@ button.reset-btn:hover:not(:disabled) {
     flex-shrink: 0;
     display: flex;
     justify-content: center;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     margin-top: 2px;
+}
+
+.btn-event-skip {
+    padding: 9px 18px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    border-radius: 20px;
+    background: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-event-skip:hover {
+    background: rgba(51, 65, 85, 0.95);
+    border-color: #94a3b8;
+    color: #f8fafc;
 }
 
 .btn-event-complete {
@@ -7903,7 +7950,7 @@ button.reset-btn:hover:not(:disabled) {
     }
     .event-dialogues-list {
         overflow: visible;
-        max-height: 280px;
+        max-height: none;
     }
     .narration-content {
         font-size: 0.88rem;
@@ -8966,18 +9013,35 @@ button.reset-btn:hover:not(:disabled) {
 .member-header-title-line {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
     margin-bottom: 2px;
 }
 
 .member-header-title-line .member-name {
-    font-size: 1.05rem;
+    flex: 0 1 auto;
+    font-size: 0.98rem;
     font-weight: 800;
     color: #f8fafc;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.member-header-title-line .member-cond {
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.fatigue-label-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.fatigue-cond {
+    font-size: 0.95rem !important;
+    line-height: 1;
 }
 
 
@@ -10193,24 +10257,36 @@ button.reset-btn {
 .club-top-bar {
     padding: 6px 12px !important;
     margin: 0 !important;
-    gap: 8px !important;
-    flex-wrap: nowrap !important;
+    gap: 6px 10px !important;
+    flex-wrap: wrap !important;
+}
+
+.club-title-group {
+    flex: 1 1 200px;
+    min-width: 180px;
 }
 
 .club-title-group h2 {
     font-size: 1.05rem !important;
     margin: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .club-subtitle {
     font-size: 0.74rem !important;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .club-header-right {
     display: flex;
     align-items: center;
     gap: 6px !important;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
 }
 
 .club-week-badge {
@@ -10323,19 +10399,39 @@ button.reset-btn {
     display: none !important;
 }
 
-.club-members-grid {
+.club-members-scroll-wrap {
     flex: 1 1 0;
     min-height: 0;
-    padding: 4px 2px 8px 2px !important;
+    width: 100%;
+    direction: ltr;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 4px 12px 4px;
+}
+
+.club-members-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 260px)) !important;
+    justify-content: center;
+    direction: rtl;
+    align-items: start !important;
+    align-content: start !important;
+    overflow: visible !important;
+    padding: 0 !important;
     gap: 10px !important;
-    align-items: center !important;
+    width: 100%;
+}
+
+.club-members-grid > * {
+    direction: ltr;
 }
 
 .club-member-card {
-    flex: 0 0 252px !important;
-    width: 252px !important;
-    min-width: 252px !important;
-    max-width: 252px !important;
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     height: auto !important;
     padding: 10px 10px !important;
     gap: 6px !important;
@@ -12415,4 +12511,464 @@ button.reset-btn {
 .kachinuki-control-box.is-auto-spectating {
     border-color: rgba(56, 189, 248, 0.8);
     background: linear-gradient(135deg, rgba(12, 74, 110, 0.42), rgba(15, 23, 42, 0.94));
+}
+
+
+/* ==========================================================================
+   🏫 他校名鑑・全国注目選手一覧 (Rival Directory)
+   ========================================================================== */
+.club-rival-directory-view {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 14px 36px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.btn-view-rivals {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(37, 99, 235, 0.28));
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #e0f2fe;
+}
+.btn-view-rivals:hover {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.42), rgba(37, 99, 235, 0.45));
+    border-color: #7dd3fc;
+}
+
+.rd-tabs-bar {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 14px;
+    flex-wrap: wrap;
+}
+
+.rd-tab-btn {
+    flex: 1 1 180px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.rd-tab-btn:hover {
+    border-color: rgba(56, 189, 248, 0.6);
+    color: #f8fafc;
+}
+
+.rd-tab-btn.active {
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.24), rgba(217, 119, 6, 0.28));
+    border-color: rgba(250, 204, 21, 0.8);
+    color: #fef08a;
+    box-shadow: 0 4px 14px rgba(234, 179, 8, 0.2);
+}
+
+.rd-section-note {
+    background: rgba(15, 23, 42, 0.65);
+    border-left: 3px solid #38bdf8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
+.rd-filter-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.rd-search-input {
+    flex: 1 1 220px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.85);
+    color: #f8fafc;
+    font-size: 0.88rem;
+}
+
+.rd-filter-select {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.85);
+    color: #f8fafc;
+    font-size: 0.88rem;
+}
+
+.rd-grade-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.rd-pill-btn {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.75);
+    color: #cbd5e1;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rd-pill-btn.active {
+    background: rgba(56, 189, 248, 0.25);
+    border-color: #38bdf8;
+    color: #e0f2fe;
+}
+
+.rd-schools-list,
+.rd-ranking-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rd-school-card {
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+}
+
+.rd-school-card.is-expanded {
+    border-color: rgba(250, 204, 21, 0.55);
+}
+
+.rd-school-card.is-my-club {
+    border-color: rgba(250, 204, 21, 0.7);
+    box-shadow: 0 0 14px rgba(234, 179, 8, 0.16);
+}
+
+.rd-school-card.is-my-club > .rd-school-header {
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.16), rgba(30, 41, 59, 0.75));
+}
+
+.rd-member-row.is-my-club {
+    border-color: rgba(250, 204, 21, 0.55);
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.12), rgba(15, 23, 42, 0.8));
+}
+
+.rd-my-badge {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(234, 179, 8, 0.24);
+    border: 1px solid rgba(250, 204, 21, 0.65);
+    color: #fef08a;
+}
+
+.rd-my-badge.captain {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.35));
+    border-color: #facc15;
+    color: #fef08a;
+}
+
+.rd-school-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    background: rgba(30, 41, 59, 0.55);
+}
+
+.rd-school-header:hover {
+    background: rgba(30, 41, 59, 0.85);
+}
+
+.rd-school-title-col {
+    flex: 1;
+    min-width: 0;
+}
+
+.rd-school-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.rd-pref-tag {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.2);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+}
+
+.rd-school-name {
+    font-size: 1.02rem;
+    color: #f8fafc;
+}
+
+.rd-trophy-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(148, 163, 184, 0.2);
+    color: #e2e8f0;
+}
+
+.rd-trophy-badge.gold {
+    background: rgba(234, 179, 8, 0.25);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    color: #fde047;
+}
+
+.rd-trophy-badge.silver {
+    background: rgba(203, 213, 225, 0.2);
+    border: 1px solid rgba(226, 232, 240, 0.5);
+    color: #f1f5f9;
+}
+
+.rd-trophy-badge.bronze {
+    background: rgba(217, 119, 6, 0.22);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fdba74;
+}
+
+.rd-trophy-badge.blue {
+    background: rgba(59, 130, 246, 0.22);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: #93c5fd;
+}
+
+.rd-trophy-badge.slate {
+    background: rgba(100, 116, 139, 0.22);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+}
+
+.rd-school-sub {
+    font-size: 0.8rem;
+    color: #94a3b8;
+}
+
+.rd-school-power-col {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.rd-team-power-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+}
+
+.rd-tp-lbl {
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+.rd-tp-val {
+    font-size: 1.1rem;
+    color: #fbbf24;
+}
+
+.rd-tp-sub {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.rd-expand-arrow {
+    color: #94a3b8;
+    font-size: 0.82rem;
+}
+
+.rd-school-members {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.rd-member-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.rd-member-row:hover {
+    transform: translateY(-1px);
+    border-color: rgba(56, 189, 248, 0.6);
+    background: rgba(30, 41, 59, 0.75);
+}
+
+.rd-rank-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(51, 65, 85, 0.8);
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.82rem;
+    flex-shrink: 0;
+}
+
+.rd-rank-num.top3 {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #0f172a;
+}
+
+.rd-member-avatar {
+    flex-shrink: 0;
+}
+
+.rd-member-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.rd-member-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 3px;
+}
+
+.rd-member-name {
+    font-size: 0.94rem;
+    color: #f8fafc;
+}
+
+.rd-grade-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.2);
+    color: #e2e8f0;
+}
+
+.rd-grade-pill.g3 {
+    background: rgba(234, 179, 8, 0.22);
+    color: #fde047;
+}
+
+.rd-grade-pill.g2 {
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+}
+
+.rd-grade-pill.g1 {
+    background: rgba(52, 211, 153, 0.22);
+    color: #6ee7b7;
+}
+
+.rd-arch-pill {
+    font-size: 0.72rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(167, 139, 250, 0.16);
+    color: #ddd6fe;
+}
+
+.rd-school-pill {
+    font-size: 0.75rem;
+    color: #93c5fd;
+    font-weight: 700;
+}
+
+.rd-member-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: #94a3b8;
+}
+
+.rd-highlights {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.rd-hl-badge {
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(234, 179, 8, 0.18);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    color: #fef08a;
+}
+
+.rd-member-power {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+
+.rd-power-lbl {
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+.rd-power-val {
+    font-size: 1.08rem;
+    color: #e2e8f0;
+}
+
+.rd-power-val.elite {
+    color: #fbbf24;
+    text-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
+}
+
+.rd-empty {
+    text-align: center;
+    padding: 28px 16px;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.6);
+    border-radius: 10px;
+}
+
+@media (max-width: 640px) {
+    .rd-school-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .rd-school-power-col {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .rd-team-power-box {
+        align-items: flex-start;
+    }
 }

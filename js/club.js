@@ -26,11 +26,77 @@
         '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'
     ];
 
+    // 47都道府県の隣県マップ（合同練習試合の遠征先選定用）
+    const NEIGHBOR_PREFECTURES = {
+        '北海道': ['青森県'],
+        '青森県': ['北海道', '岩手県', '秋田県'],
+        '岩手県': ['青森県', '宮城県', '秋田県'],
+        '宮城県': ['岩手県', '秋田県', '山形県', '福島県'],
+        '秋田県': ['青森県', '岩手県', '宮城県', '山形県'],
+        '山形県': ['秋田県', '宮城県', '福島県', '新潟県'],
+        '福島県': ['宮城県', '山形県', '茨城県', '栃木県', '群馬県', '新潟県'],
+        '茨城県': ['福島県', '栃木県', '埼玉県', '千葉県'],
+        '栃木県': ['福島県', '茨城県', '群馬県', '埼玉県'],
+        '群馬県': ['福島県', '栃木県', '埼玉県', '新潟県', '長野県'],
+        '埼玉県': ['茨城県', '栃木県', '群馬県', '千葉県', '東京都', '山梨県', '長野県'],
+        '千葉県': ['茨城県', '埼玉県', '東京都', '神奈川県'],
+        '東京都': ['埼玉県', '千葉県', '神奈川県', '山梨県'],
+        '神奈川県': ['東京都', '千葉県', '山梨県', '静岡県'],
+        '新潟県': ['山形県', '福島県', '群馬県', '富山県', '長野県'],
+        '富山県': ['新潟県', '石川県', '長野県', '岐阜県'],
+        '石川県': ['富山県', '福井県', '岐阜県'],
+        '福井県': ['石川県', '岐阜県', '滋賀県', '京都府'],
+        '山梨県': ['埼玉県', '東京都', '神奈川県', '長野県', '静岡県'],
+        '長野県': ['群馬県', '埼玉県', '新潟県', '富山県', '山梨県', '岐阜県', '静岡県', '愛知県'],
+        '岐阜県': ['富山県', '石川県', '福井県', '長野県', '愛知県', '三重県', '滋賀県'],
+        '静岡県': ['神奈川県', '山梨県', '長野県', '愛知県'],
+        '愛知県': ['長野県', '岐阜県', '静岡県', '三重県'],
+        '三重県': ['岐阜県', '愛知県', '滋賀県', '京都府', '奈良県', '和歌山県'],
+        '滋賀県': ['福井県', '岐阜県', '三重県', '京都府'],
+        '京都府': ['福井県', '三重県', '滋賀県', '大阪府', '兵庫県', '奈良県'],
+        '大阪府': ['京都府', '兵庫県', '奈良県', '和歌山県'],
+        '兵庫県': ['京都府', '大阪府', '鳥取県', '岡山県', '徳島県'],
+        '奈良県': ['三重県', '京都府', '大阪府', '和歌山県'],
+        '和歌山県': ['三重県', '大阪府', '奈良県', '徳島県'],
+        '鳥取県': ['兵庫県', '島根県', '岡山県', '広島県'],
+        '島根県': ['鳥取県', '広島県', '山口県'],
+        '岡山県': ['兵庫県', '鳥取県', '広島県', '香川県'],
+        '広島県': ['鳥取県', '島根県', '岡山県', '山口県', '愛媛県'],
+        '山口県': ['島根県', '広島県', '福岡県', '大分県'],
+        '徳島県': ['兵庫県', '和歌山県', '香川県', '愛媛県', '高知県'],
+        '香川県': ['岡山県', '徳島県', '愛媛県'],
+        '愛媛県': ['広島県', '徳島県', '香川県', '高知県', '大分県'],
+        '高知県': ['徳島県', '愛媛県'],
+        '福岡県': ['山口県', '佐賀県', '熊本県', '大分県'],
+        '佐賀県': ['福岡県', '長崎県'],
+        '長崎県': ['佐賀県', '熊本県'],
+        '熊本県': ['福岡県', '長崎県', '大分県', '宮崎県', '鹿児島県'],
+        '大分県': ['山口県', '愛媛県', '福岡県', '熊本県', '宮崎県'],
+        '宮崎県': ['熊本県', '大分県', '鹿児島県'],
+        '鹿児島県': ['熊本県', '宮崎県', '沖縄県'],
+        '沖縄県': ['鹿児島県'],
+    };
+
+    // 自校の隣県に所属する実在代表校を1校選出
+    function selectNeighborRivalSchool(myPref) {
+        ensureRivalSchoolsInitialized();
+        const pref = myPref || ClubState.prefecture || '東京都';
+        const neighborPrefs = NEIGHBOR_PREFECTURES[pref] || [];
+        let candidates = (ClubState.rivalSchools || []).filter((s) => !s.isLocal && neighborPrefs.includes(s.pref));
+        if (candidates.length === 0) {
+            candidates = (ClubState.rivalSchools || []).filter((s) => !s.isLocal);
+        }
+        return candidates.length > 0 ? getRandomItem(candidates) : null;
+    }
+
     const SCHOOL_PREFIXES = [
         '青雲', '白鷺', '鳳凰', '玄武', '龍泉', '紫苑', '明鏡', '蒼天', '黒鉄', '桜ヶ丘',
         '鳴神', '水鏡', '覇道', '北嶺', '南風', '常盤', '橘', '修道', '武蔵野', '開誠',
         '帝京', '錦城', '翔陽', '栄光', '星陵', '清風', '大成', '敬愛', '洛南', '育英',
-        '神明', '東雲', '晃華', '光星', '武陽', '聖道', '城北', '城南', '山陽', '北辰'
+        '神明', '東雲', '晃華', '光星', '武陽', '聖道', '城北', '城南', '山陽', '北辰',
+        '天翔', '紅蓮', '翠嵐', '白虎', '朱雀', '金剛', '銀嶺', '旭日', '暁星', '春風',
+        '秋月', '冬華', '雷鳴', '疾風', '烈火', '不動', '一刀', '正心', '誠武', '剛健',
+        '鵬翼', '鶴城', '鷹峯', '松韻', '竹林'
     ];
 
     const SURNAMES = [
@@ -1077,6 +1143,22 @@
             });
         }
 
+        let narration = eventDef.narration;
+        let practiceOpponentSchoolId = null;
+        let practiceOpponentSchoolName = null;
+        let practiceOpponentPref = null;
+
+        if (eventDef.id === 'autumn_practice_match') {
+            const oppSchool = selectNeighborRivalSchool(ClubState.prefecture);
+            if (oppSchool) {
+                practiceOpponentSchoolId = oppSchool.id;
+                practiceOpponentSchoolName = oppSchool.schoolName;
+                practiceOpponentPref = oppSchool.pref;
+                const oppPower = Math.round(getRivalSchoolTeamPower(oppSchool, true));
+                narration = `隣県・<strong>${escapeHtml(oppSchool.pref)}代表【${escapeHtml(oppSchool.schoolName)}】</strong>（新チーム戦力 ${oppPower}）へ遠征しての合同練習試合！<br>全国レベルの鋭い出ばな技や重厚な攻防を肌で体感し、実戦の勘と技のバリエーションを磨く絶好の機会だ！`;
+            }
+        }
+
         return {
             id: eventDef.id,
             title: eventDef.title,
@@ -1085,10 +1167,13 @@
             fallbackIcon: eventDef.fallbackIcon,
             fallbackTitle: eventDef.fallbackTitle,
             tagline: eventDef.tagline,
-            narration: eventDef.narration,
+            narration: narration,
             dialogues: dialogues,
             retiredSeniors: retiredSeniors,
             effectsDesc: eventDef.effectsDesc,
+            practiceOpponentSchoolId: practiceOpponentSchoolId,
+            practiceOpponentSchoolName: practiceOpponentSchoolName,
+            practiceOpponentPref: practiceOpponentPref,
         };
     }
 
@@ -1206,6 +1291,100 @@
         playStatUpSound();
 
         ClubState.currentEventData = null;
+        ClubState.viewPhase = 'dashboard';
+
+        if (ClubState.advanceWeekOnEventComplete) {
+            ClubState.advanceWeekOnEventComplete = false;
+            advanceCalendarWeek();
+        } else {
+            saveClubData();
+            renderClubUI();
+        }
+    }
+
+    // 10月4週「合同練習試合」を5人制団体戦として開始
+    function triggerPracticeMatch(opponentSchoolId = null) {
+        ensureRivalSchoolsInitialized();
+        if ((ClubState.members || []).length < 5) {
+            completeClubEvent();
+            return;
+        }
+        let school = opponentSchoolId
+            ? (ClubState.rivalSchools || []).find((s) => s.id === opponentSchoolId)
+            : null;
+        if (!school) {
+            school = selectNeighborRivalSchool(ClubState.prefecture);
+        }
+        if (!school) {
+            completeClubEvent();
+            return;
+        }
+
+        const oppTeam = buildRivalTeamForTournament(school, false);
+        ClubState.currentMatchData = {
+            type: 'practice_match',
+            isIndividual: false,
+            title: `⚔️ 合同練習試合（対 ${oppTeam.schoolName}）`,
+            rounds: [
+                {
+                    roundIndex: 0,
+                    roundName: '合同練習試合（5人制団体戦）',
+                    oppTeam: oppTeam,
+                },
+            ],
+            bracket: null,
+            currentRoundIdx: 0,
+            activeBouts: null,
+            isTournamentOver: false,
+            rankAchieved: null,
+        };
+
+        ClubState.currentEventData = null;
+        ClubState.viewPhase = 'match_sim';
+        setupCurrentBouts();
+        saveClubData();
+        renderClubUI();
+    }
+
+    // 合同練習試合の終了処理（公式戦戦績にはカウントせず、イベント効果＋勝利ボーナスを反映）
+    function finishPracticeMatch() {
+        const match = ClubState.currentMatchData;
+        const boutsData = match && match.activeBouts;
+        const isWin = !!(boutsData && boutsData.finalResult === 'win');
+        const oppName = (boutsData && boutsData.schoolName) || '隣県の強豪校';
+        const oppPref = (boutsData && boutsData.pref) ? `（${boutsData.pref}）` : '';
+        const scoreStr = boutsData
+            ? `${boutsData.myWins || 0}勝${boutsData.enemyWins || 0}敗${boutsData.draws ? `${boutsData.draws}分` : ''}`
+            : '';
+
+        // 合同練習試合イベント本来の効果を適用
+        const eventDef = CLUB_EVENTS.find((e) => e.id === 'autumn_practice_match');
+        if (eventDef && typeof eventDef.apply === 'function') {
+            try {
+                eventDef.apply(ClubState);
+            } catch (err) {
+                console.error('[KendoClub] Error applying practice match event effects:', err);
+            }
+        }
+
+        // 勝利時の追加ボーナス（全員の気魄+1 ＆ 調子アップ）
+        if (isWin) {
+            (ClubState.members || []).forEach((m) => {
+                m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 1);
+                improveCondition(m);
+            });
+        }
+
+        const resultLabel = isWin ? '見事勝利！' : '白熱の激戦！';
+        const bonusNote = isWin
+            ? '全員の全技+1・気魄+3・調子UP！'
+            : '全員の全技+1・気魄+2！';
+        ClubState.activityLog.unshift(
+            `⚔️【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】隣県・${oppName}${oppPref}との合同練習試合（${scoreStr}）${resultLabel} ${bonusNote}`
+        );
+        playStatUpSound();
+
+        ClubState.currentMatchData = null;
         ClubState.viewPhase = 'dashboard';
 
         if (ClubState.advanceWeekOnEventComplete) {
@@ -1929,9 +2108,14 @@
         week: 1,      // 1週〜4週
         members: [],
         order: [],    // 5人のメンバーID
+        rivalSchools: [], // 固定・育成・進級する他校データ（自県7校＋他46都道府県各1校＝計53校）
+        rivalDirectoryTab: 'local', // 他校名鑑タブ ('local' | 'national' | 'ranking')
+        rivalDirectoryFilter: { pref: 'all', grade: 'all', sort: 'power', query: '' },
+        rivalDirectoryExpandedSchoolId: null,
         qualifiedForNational: false, // 12月3週地区優勝でtrueに
         qualifiedForInterhigh: false, // 6月1週地区準優勝以上でtrueに
         interhighQualifiedMemberIds: [], // 全国大会出場権を獲得した部員ID
+        lastInterhighDistrictRivalQualifierId: null, // 6月県予選で決勝進出した他校ライバル選手ID（8月全国にも出場）
         individualEntryIds: [],      // 部内勝ち抜き決定戦で選出された個人戦代表ID（最大2名）
         kachinukiData: null,         // 進行中の部内勝ち抜き戦データ
         lastKachinukiRewardKey: null, // 同週の部内戦成長ボーナス重複防止キー ("year-month-week")
@@ -1994,9 +2178,11 @@
                 week: ClubState.week,
                 members: ClubState.members,
                 order: ClubState.order,
+                rivalSchools: serializeRivalSchoolsForSave(ClubState.rivalSchools),
                 qualifiedForNational: ClubState.qualifiedForNational,
                 qualifiedForInterhigh: ClubState.qualifiedForInterhigh,
                 interhighQualifiedMemberIds: ClubState.interhighQualifiedMemberIds,
+                lastInterhighDistrictRivalQualifierId: ClubState.lastInterhighDistrictRivalQualifierId || null,
                 individualEntryIds: ClubState.individualEntryIds || [],
                 kachinukiData: ClubState.kachinukiData || null,
                 lastKachinukiRewardKey: ClubState.lastKachinukiRewardKey || null,
@@ -2090,9 +2276,18 @@
             }
             if (Array.isArray(data.order)) ClubState.order = data.order;
             sanitizeOrder();
+            if (Array.isArray(data.rivalSchools) && data.rivalSchools.length > 0) {
+                ClubState.rivalSchools = data.rivalSchools;
+                normalizeRivalSchoolsData();
+            } else if (ClubState.isConfigured) {
+                ClubState.rivalSchools = initializeRivalSchools(ClubState.prefecture, ClubState.schoolName, ClubState.month, ClubState.week);
+            } else {
+                ClubState.rivalSchools = [];
+            }
             ClubState.qualifiedForNational = !!data.qualifiedForNational;
             ClubState.qualifiedForInterhigh = !!data.qualifiedForInterhigh;
             ClubState.interhighQualifiedMemberIds = Array.isArray(data.interhighQualifiedMemberIds) ? data.interhighQualifiedMemberIds : [];
+            ClubState.lastInterhighDistrictRivalQualifierId = data.lastInterhighDistrictRivalQualifierId || null;
             ClubState.individualEntryIds = Array.isArray(data.individualEntryIds) ? data.individualEntryIds : [];
             ClubState.kachinukiData = data.kachinukiData || null;
             ClubState.lastKachinukiRewardKey = data.lastKachinukiRewardKey || null;
@@ -2438,9 +2633,14 @@
         ClubState.week = 1;
         ClubState.members = [];
         ClubState.order = [];
+        ClubState.rivalSchools = [];
+        ClubState.rivalDirectoryTab = 'local';
+        ClubState.rivalDirectoryFilter = { pref: 'all', grade: 'all', sort: 'power', query: '' };
+        ClubState.rivalDirectoryExpandedSchoolId = null;
         ClubState.qualifiedForNational = false;
         ClubState.qualifiedForInterhigh = false;
         ClubState.interhighQualifiedMemberIds = [];
+        ClubState.lastInterhighDistrictRivalQualifierId = null;
         ClubState.individualEntryIds = [];
         ClubState.kachinukiData = null;
         ClubState.lastKachinukiRewardKey = null;
@@ -2506,6 +2706,10 @@
         ClubState.year = next.year;
         ClubState.month = next.month;
         ClubState.week = next.week;
+
+        // 全53校の他校選手も毎週稽古で成長させる
+        ensureRivalSchoolsInitialized();
+        simulateRivalSchoolsWeeklyGrowth(1);
 
         // 1. 4月1週：進級 ＆ 新入生入部
         if (ClubState.month === 4 && ClubState.week === 1) {
@@ -2701,6 +2905,9 @@
 
     // 4月1週：新年度進級 ＆ 新1年生入部
     function executeNewSchoolYear() {
+        // 他校（全53校）も一斉に進級＆新1年生入部
+        advanceRivalSchoolsNewYear();
+
         // 進級
         ClubState.members.forEach((m) => {
             m.grade += 1;
@@ -2755,6 +2962,9 @@
 
     // 9月1週：3年生引退 ＆ 新主将指名
     function triggerRetireAndCaptainSelection() {
+        // 他校（全53校）の3年生も夏の大会を終えて引退（1〜2年目で自校3年が0名でも他校3年は引退する）
+        retireRivalSchoolsSeniors();
+
         const retiredMembers = ClubState.members.filter((m) => m.grade >= 3);
         if (retiredMembers.length === 0) {
             // 3年生が0名の場合（1年目・2年目など：廃部から立ち上げた創部初期）
@@ -3459,6 +3669,622 @@
         }
     ];
 
+    // ───────────────────────────────────────────
+    // 他校（計53校：自県7校＋他46都道府県代表46校）永続管理・育成・世代交代エンジン
+    // ───────────────────────────────────────────
+    let rivalMemberSeq = 1;
+
+    const RIVAL_REQ_STAT_MAP = {
+        hien_men: 'men', gouriki_men: 'men', tenkou_men: 'men',
+        dengeki_kote: 'kote', kasumi_kote: 'kote',
+        hayate_do: 'do', gen_do: 'do',
+        shiden_tsuki: 'tsuki', tensho_tsuki: 'tsuki'
+    };
+
+    // 年度内経過週数を算出（4月1週 = 0 ... 翌年3月4週 = 47）
+    function getElapsedSchoolWeeks(month, week) {
+        const m = typeof month === 'number' ? month : 4;
+        const w = typeof week === 'number' ? week : 1;
+        const schoolMonthOffset = (m >= 4) ? (m - 4) : (m + 8); // 4月=0 .. 3月=11
+        return Math.max(0, Math.min(47, schoolMonthOffset * 4 + (w - 1)));
+    }
+
+    // 9月1週以降（3年生引退後）かどうかを判定
+    function isAfterSeniorRetirement(month, week) {
+        const m = typeof month === 'number' ? month : 4;
+        const w = typeof week === 'number' ? week : 1;
+        return (m >= 9 || m <= 3) && !(m === 4 && w === 1);
+    }
+
+    // 全校フラット確率で素質区分を決定（天才6%・秀才22%・標準72%）
+    function rollRivalTalentTier() {
+        const r = Math.random();
+        if (r < 0.06) return 'prodigy';
+        if (r < 0.28) return 'elite';
+        return 'normal';
+    }
+
+    // 他校選手の生成（全校フラット条件：素質・アーキタイプはランダム、学年相応の週数分を育成）
+    function createRivalMember(school, grade = 1, initialWeeksTrained = 0) {
+        const arch = getRandomItem(OPPONENT_ARCHETYPES);
+        const talentTier = rollRivalTalentTier();
+        const stance = getRandomItem(arch.prefStance);
+        const specialTech = arch.specialTech;
+        const favTechStat = RIVAL_REQ_STAT_MAP[specialTech] || 'men';
+
+        const surname = getRandomItem(SURNAMES);
+        const firstname = getRandomItem(FIRSTNAMES);
+        const fullName = `${surname} ${firstname}`;
+
+        // 素質区分に応じた初期値・才能限界・成長率・体力上限
+        let initStatBase, initSkillBase, capMin, capMax, rateMin, rateMax, hpInit, hpCap;
+        if (talentTier === 'prodigy') {
+            initStatBase = 21;
+            initSkillBase = 19;
+            capMin = 86; capMax = 99;
+            rateMin = 1.22; rateMax = 1.52;
+            hpInit = 3 + Math.floor(Math.random() * 2); // 3-4
+            hpCap = 8 + (arch.hpBonus > 0 ? 1 : (Math.random() < 0.45 ? 1 : 0)); // 8-9
+        } else if (talentTier === 'elite') {
+            initStatBase = 16;
+            initSkillBase = 14;
+            capMin = 68; capMax = 88;
+            rateMin = 0.98; rateMax = 1.26;
+            hpInit = 2 + Math.floor(Math.random() * 2); // 2-3
+            hpCap = 6 + (arch.hpBonus > 0 ? 2 : (Math.random() < 0.5 ? 2 : 1)); // 7-8
+        } else {
+            initStatBase = 12;
+            initSkillBase = 10;
+            capMin = 50; capMax = 74;
+            rateMin = 0.74; rateMax = 1.06;
+            hpInit = 2 + Math.floor(Math.random() * 2); // 2-3
+            hpCap = 5 + (arch.hpBonus > 0 ? 2 : (Math.random() < 0.4 ? 2 : 1)); // 6-7
+        }
+
+        const randRange = (min, max) => min + Math.random() * (max - min);
+        const b = arch.bias;
+        const makeCap = (biasVal) => Math.min(99, Math.max(40, Math.round(randRange(capMin, capMax) + biasVal * 0.45)));
+        const makeRate = (biasVal) => {
+            const raw = randRange(rateMin, rateMax) + (biasVal * 0.015);
+            return Math.round(Math.min(1.65, Math.max(0.50, raw)) * 100) / 100;
+        };
+
+        const talentCaps = {
+            str: makeCap(b.str),
+            agi: makeCap(b.agi),
+            spi: makeCap(b.spi),
+            men: makeCap(b.men),
+            kote: makeCap(b.kote),
+            do: makeCap(b.do),
+            tsuki: makeCap(b.tsuki),
+            hp: Math.min(9, Math.max(5, hpCap)),
+        };
+        // 得意技の才能限界を優遇
+        talentCaps[favTechStat] = Math.min(99, talentCaps[favTechStat] + (talentTier === 'prodigy' ? 6 : 4));
+
+        const growthRates = {
+            str: makeRate(b.str),
+            agi: makeRate(b.agi),
+            spi: makeRate(b.spi),
+            men: makeRate(b.men),
+            kote: makeRate(b.kote),
+            do: makeRate(b.do),
+            tsuki: makeRate(b.tsuki),
+        };
+        growthRates[favTechStat] = Math.min(1.65, Math.round((growthRates[favTechStat] + 0.14) * 100) / 100);
+
+        const clampInit = (v) => Math.min(40, Math.max(5, Math.round(v)));
+        const member = {
+            id: `rm_${Date.now().toString(36)}_${rivalMemberSeq++}_${Math.floor(Math.random() * 1000)}`,
+            name: fullName,
+            surname: surname,
+            schoolId: school.id,
+            schoolName: school.schoolName,
+            pref: school.pref,
+            grade: grade,
+            archetypeId: arch.id,
+            archetypeName: arch.typeName,
+            talentTier: talentTier,
+            talentCaps: talentCaps,
+            growthRates: growthRates,
+            maxHealth: Math.min(9, Math.max(2, hpInit)),
+            str: clampInit(initStatBase + b.str * 0.35 + Math.random() * 4),
+            agi: clampInit(initStatBase + b.agi * 0.35 + Math.random() * 4),
+            spi: clampInit(initStatBase + b.spi * 0.35 + Math.random() * 4),
+            skills: {
+                men: clampInit(initSkillBase + b.men * 0.35 + Math.random() * 4),
+                kote: clampInit(initSkillBase + b.kote * 0.35 + Math.random() * 4),
+                do: clampInit(initSkillBase + b.do * 0.35 + Math.random() * 4),
+                tsuki: clampInit(initSkillBase + b.tsuki * 0.35 + Math.random() * 4),
+            },
+            specialTechnique: specialTech,
+            favStance: stance,
+            condition: getRandomItem(['good', 'normal', 'normal', 'best']),
+            fatigue: 0,
+            title: arch.title || getRandomItem(FIGHTER_TITLES),
+            careerHighlights: [],
+        };
+
+        if (initialWeeksTrained > 0) {
+            growRivalMemberWeeks(member, initialWeeksTrained);
+        }
+        return member;
+    }
+
+    // 他校選手を指定週数分だけ軽量シミュレーション育成
+    function growRivalMemberWeeks(member, weeks = 1) {
+        if (!member || weeks <= 0) return;
+        const caps = member.talentCaps || {};
+        const rates = member.growthRates || {};
+        const favTechStat = RIVAL_REQ_STAT_MAP[member.specialTechnique] || 'men';
+        const hpCap = caps.hp || (member.talentTier === 'prodigy' ? 9 : (member.talentTier === 'elite' ? 8 : 7));
+
+        const statKeys = ['str', 'agi', 'spi'];
+        const skillKeys = ['men', 'kote', 'do', 'tsuki'];
+
+        // 1週あたりの基礎成長量（全校フラット・素質の growthRates と talentCaps で差が出る）
+        const baseGainPerWeek = 0.56;
+
+        const applyGain = (curVal, capVal, rateVal, mult = 1.0) => {
+            if (curVal >= STAT_HARD_MAX) return STAT_HARD_MAX;
+            let expected = baseGainPerWeek * (rateVal || 1.0) * mult * weeks;
+            // 才能限界到達後は成長率が 0.35倍 に減衰
+            if (capVal && curVal >= capVal) {
+                expected *= 0.35;
+            } else if (capVal && curVal + expected > capVal) {
+                const under = capVal - curVal;
+                const over = (expected - under) * 0.35;
+                expected = under + over;
+            }
+            const whole = Math.floor(expected);
+            const frac = expected - whole;
+            const add = whole + (Math.random() < frac ? 1 : 0);
+            return Math.min(STAT_HARD_MAX, curVal + add);
+        };
+
+        statKeys.forEach((k) => {
+            member[k] = applyGain(member[k] || 10, caps[k] || 70, rates[k] || 1.0, 1.0);
+        });
+        if (!member.skills) member.skills = { men: 10, kote: 10, do: 10, tsuki: 10 };
+        skillKeys.forEach((k) => {
+            const favMult = (k === favTechStat) ? 1.15 : 0.96;
+            member.skills[k] = applyGain(member.skills[k] || 10, caps[k] || 70, rates[k] || 1.0, favMult);
+        });
+
+        // 体力（maxHealth）の成長（約14〜18週に+1程度のペース、hpCapまで）
+        if ((member.maxHealth || 3) < hpCap) {
+            const hpRate = member.talentTier === 'prodigy' ? 0.085 : (member.talentTier === 'elite' ? 0.068 : 0.055);
+            const hpExpected = hpRate * weeks;
+            const hpWhole = Math.floor(hpExpected);
+            const hpAdd = hpWhole + (Math.random() < (hpExpected - hpWhole) ? 1 : 0);
+            if (hpAdd > 0) {
+                member.maxHealth = Math.min(hpCap, (member.maxHealth || 3) + hpAdd);
+            }
+        }
+
+        // 調子の緩やかな変動 ＆ 通常週の疲労回復
+        if (Math.random() < Math.min(0.35, 0.14 * weeks)) {
+            const curIdx = CONDITION_KEYS.indexOf(member.condition || 'normal');
+            const delta = Math.random() < 0.52 ? 1 : -1;
+            const nextIdx = Math.max(0, Math.min(CONDITION_KEYS.length - 1, (curIdx >= 0 ? curIdx : 2) + delta));
+            member.condition = CONDITION_KEYS[nextIdx];
+        }
+        member.fatigue = Math.max(0, (member.fatigue || 0) - 20 * weeks);
+    }
+
+    // 全53校の初期生成（自県7校＋他46都道府県代表各1校）
+    function initializeRivalSchools(myPref, mySchoolName, currentMonth = 4, currentWeek = 1) {
+        const pref = myPref || ClubState.prefecture || '東京都';
+        const usedSchoolNames = new Set([mySchoolName || ClubState.schoolName || '青雲高校']);
+        const elapsedThisYear = getElapsedSchoolWeeks(currentMonth, currentWeek);
+        const seniorsRetired = isAfterSeniorRetirement(currentMonth, currentWeek);
+
+        // 重複しない高校名をシャッフルプールから選出
+        const prefixPool = [...SCHOOL_PREFIXES];
+        for (let i = prefixPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = prefixPool[i];
+            prefixPool[i] = prefixPool[j];
+            prefixPool[j] = tmp;
+        }
+        let prefixCursor = 0;
+        const pickUniqueSchoolName = () => {
+            while (prefixCursor < prefixPool.length) {
+                const cand = `${prefixPool[prefixCursor++]}高校`;
+                if (!usedSchoolNames.has(cand)) {
+                    usedSchoolNames.add(cand);
+                    return cand;
+                }
+            }
+            // 万一尽きた場合は「第二〇〇高校」等で補完
+            for (let n = 0; n < 100; n++) {
+                const cand = `新${getRandomItem(SCHOOL_PREFIXES)}高校`;
+                if (!usedSchoolNames.has(cand)) {
+                    usedSchoolNames.add(cand);
+                    return cand;
+                }
+            }
+            return `${getRandomItem(SCHOOL_PREFIXES)}学園高校`;
+        };
+
+        const createSchoolWithMembers = (id, schoolPref, isLocal) => {
+            const school = {
+                id: id,
+                schoolName: pickUniqueSchoolName(),
+                pref: schoolPref,
+                isLocal: isLocal,
+                members: [],
+                achievements: {
+                    districtWins: 0,
+                    nationalWins: 0,
+                    ihNationalWins: 0,
+                    bestNationalTeamRank: null, // 'win' | 'runnerUp' | 'best4' | 'best8' | 'participated'
+                    bestIhNationalRank: null,   // 'win' | 'runnerUp' | 'best4' | 'best8' | 'participated'
+                },
+            };
+
+            // 1年生: 2〜3名、2年生: 3名（団体戦5名以上を常に維持）、3年生: 2〜3名（9月以降は引退済み）
+            const cnt1 = 2 + (Math.random() < 0.5 ? 1 : 0);
+            const cnt2 = 3;
+            const cnt3 = seniorsRetired ? 0 : (2 + (Math.random() < 0.5 ? 1 : 0));
+
+            for (let i = 0; i < cnt1; i++) {
+                school.members.push(createRivalMember(school, 1, elapsedThisYear));
+            }
+            for (let i = 0; i < cnt2; i++) {
+                school.members.push(createRivalMember(school, 2, 48 + elapsedThisYear));
+            }
+            for (let i = 0; i < cnt3; i++) {
+                school.members.push(createRivalMember(school, 3, 96 + elapsedThisYear));
+            }
+            return school;
+        };
+
+        const schools = [];
+        // 1. 自都道府県のライバル校 7校
+        for (let i = 0; i < 7; i++) {
+            schools.push(createSchoolWithMembers(`rs_local_${i}`, pref, true));
+        }
+        // 2. 他46都道府県の代表校 各1校
+        const otherPrefs = PREFECTURES.filter((p) => p !== pref);
+        otherPrefs.forEach((otherPref, idx) => {
+            schools.push(createSchoolWithMembers(`rs_nat_${idx}`, otherPref, false));
+        });
+
+        return schools;
+    }
+
+    // 未初期化なら自動生成（既存セーブ互換・安全装置）
+    function ensureRivalSchoolsInitialized() {
+        if (!Array.isArray(ClubState.rivalSchools) || ClubState.rivalSchools.length < 53) {
+            ClubState.rivalSchools = initializeRivalSchools(
+                ClubState.prefecture,
+                ClubState.schoolName,
+                ClubState.month,
+                ClubState.week
+            );
+        }
+    }
+
+    // ロード時のデータ正規化（欠損プロパティの補完）
+    function normalizeRivalSchoolsData() {
+        if (!Array.isArray(ClubState.rivalSchools)) return;
+        ClubState.rivalSchools.forEach((school) => {
+            if (!school.achievements) {
+                school.achievements = {
+                    districtWins: 0,
+                    nationalWins: 0,
+                    ihNationalWins: 0,
+                    bestNationalTeamRank: null,
+                    bestIhNationalRank: null,
+                };
+            } else {
+                if (school.achievements.bestNationalTeamRank === undefined) {
+                    school.achievements.bestNationalTeamRank = school.achievements.nationalWins > 0 ? 'win' : null;
+                }
+                if (school.achievements.bestIhNationalRank === undefined) {
+                    school.achievements.bestIhNationalRank = school.achievements.ihNationalWins > 0 ? 'win' : null;
+                }
+            }
+            if (!Array.isArray(school.members)) school.members = [];
+            school.members.forEach((m) => {
+                m.schoolId = school.id;
+                m.schoolName = school.schoolName;
+                m.pref = school.pref;
+                if (!m.surname && m.name) {
+                    m.surname = String(m.name).split(' ')[0];
+                }
+                if (!Array.isArray(m.careerHighlights)) m.careerHighlights = [];
+                if (!m.skills) m.skills = { men: 20, kote: 20, do: 20, tsuki: 20 };
+            });
+        });
+    }
+
+    // セーブ用に軽量化（face オブジェクトは id から復元可能なため保存しない）
+    function serializeRivalSchoolsForSave(schools) {
+        if (!Array.isArray(schools)) return [];
+        return schools.map((school) => ({
+            id: school.id,
+            schoolName: school.schoolName,
+            pref: school.pref,
+            isLocal: !!school.isLocal,
+            achievements: school.achievements || { districtWins: 0, nationalWins: 0, ihNationalWins: 0 },
+            members: (school.members || []).map((m) => {
+                const { face, ...rest } = m;
+                return rest;
+            }),
+        }));
+    }
+
+    // 週次育成（全53校・全選手を1週分成長）
+    function simulateRivalSchoolsWeeklyGrowth(weeks = 1) {
+        if (!Array.isArray(ClubState.rivalSchools) || ClubState.rivalSchools.length === 0) return;
+        ClubState.rivalSchools.forEach((school) => {
+            (school.members || []).forEach((m) => {
+                growRivalMemberWeeks(m, weeks);
+            });
+        });
+    }
+
+    // 4月1週：全53校の進級 ＆ 新1年生入部
+    function advanceRivalSchoolsNewYear() {
+        ensureRivalSchoolsInitialized();
+        ClubState.rivalSchools.forEach((school) => {
+            // 既存部員を進級（万一3年生が残っていれば卒業させる）
+            school.members = (school.members || [])
+                .map((m) => {
+                    m.grade = (m.grade || 1) + 1;
+                    m.fatigue = 0;
+                    return m;
+                })
+                .filter((m) => m.grade <= 3);
+
+            // 新1年生を2〜3名入部（在籍5名未満になる場合は最低5名を確保）
+            let recruitCount = 2 + (Math.random() < 0.55 ? 1 : 0);
+            const underClassCount = school.members.filter((m) => m.grade <= 2).length;
+            if (underClassCount + recruitCount < 5) {
+                recruitCount = Math.max(recruitCount, 5 - underClassCount);
+            }
+            for (let i = 0; i < recruitCount; i++) {
+                school.members.push(createRivalMember(school, 1, 0));
+            }
+        });
+    }
+
+    // 9月1週：全53校の3年生引退
+    function retireRivalSchoolsSeniors() {
+        ensureRivalSchoolsInitialized();
+        ClubState.rivalSchools.forEach((school) => {
+            school.members = (school.members || []).filter((m) => (m.grade || 1) < 3);
+            // 万一団体戦メンバーが5名未満なら1年生を追加して補完
+            while (school.members.length < 5) {
+                school.members.push(createRivalMember(school, 1, getElapsedSchoolWeeks(ClubState.month, ClubState.week)));
+            }
+        });
+    }
+
+    // 他校選手IDから検索
+    function findRivalMemberById(id) {
+        if (!id || !Array.isArray(ClubState.rivalSchools)) return null;
+        for (let i = 0; i < ClubState.rivalSchools.length; i++) {
+            const school = ClubState.rivalSchools[i];
+            const found = (school.members || []).find((m) => m.id === id);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    // 他校選手の顔データを決定論的に取得・補完
+    function ensureRivalMemberFace(member) {
+        if (!member) return null;
+        if (!member.face || !member.face.skin) {
+            if (window.FaceGenerator) {
+                member.face = window.FaceGenerator.generateFace({
+                    seed: member.id || `${member.schoolName}_${member.name}`,
+                    name: member.name || member.surname || ''
+                });
+            }
+        }
+        return member.face || null;
+    }
+
+    // 他校の団体戦力（上位5名の合計戦力）を算出
+    function getRivalSchoolTeamPower(school, onlyUnderclassmen = false) {
+        if (!school || !Array.isArray(school.members)) return 0;
+        const pool = onlyUnderclassmen
+            ? school.members.filter((m) => (m.grade || 1) <= 2)
+            : school.members;
+        const sorted = [...pool].sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+        return sorted.slice(0, 5).reduce((sum, m) => sum + getMemberCombatPower(m), 0);
+    }
+
+    // 他校選手の戦歴ハイライトを記録（重複防止・最大4件）
+    function recordRivalMemberHighlight(memberId, text) {
+        if (!memberId || !text) return;
+        const m = findRivalMemberById(memberId);
+        if (!m) return;
+        if (!Array.isArray(m.careerHighlights)) m.careerHighlights = [];
+        if (!m.careerHighlights.includes(text)) {
+            m.careerHighlights.unshift(text);
+            if (m.careerHighlights.length > 4) m.careerHighlights.length = 4;
+        }
+    }
+
+    // 全国大会の最高順位比較テーブル
+    const NATIONAL_RANK_PRIORITY = {
+        participated: 1,
+        best8: 2,
+        best4: 3,
+        runnerUp: 4,
+        win: 5,
+    };
+
+    // 他校の実績を記録
+    function recordRivalSchoolAchievement(schoolId, key) {
+        if (!schoolId || !key || !Array.isArray(ClubState.rivalSchools)) return;
+        const school = ClubState.rivalSchools.find((s) => s.id === schoolId);
+        if (!school) return;
+        if (!school.achievements) {
+            school.achievements = { districtWins: 0, nationalWins: 0, ihNationalWins: 0, bestNationalTeamRank: null, bestIhNationalRank: null };
+        }
+        school.achievements[key] = (school.achievements[key] || 0) + 1;
+    }
+
+    // 他校の全国大会最高順位を更新（より上位の成績のみ上書き）
+    function updateRivalSchoolBestRank(schoolId, field, rankKey) {
+        if (!schoolId || !field || !rankKey || !Array.isArray(ClubState.rivalSchools)) return;
+        const school = ClubState.rivalSchools.find((s) => s.id === schoolId);
+        if (!school) return;
+        if (!school.achievements) {
+            school.achievements = { districtWins: 0, nationalWins: 0, ihNationalWins: 0, bestNationalTeamRank: null, bestIhNationalRank: null };
+        }
+        const curRank = school.achievements[field];
+        const curPri = NATIONAL_RANK_PRIORITY[curRank] || 0;
+        const newPri = NATIONAL_RANK_PRIORITY[rankKey] || 0;
+        if (newPri > curPri) {
+            school.achievements[field] = rankKey;
+        }
+    }
+
+    // 全国大会最高順位バッジHTML生成ヘルパー
+    function renderNationalBestRankBadgeHtml(rankKey, winCount, prefixLabel, isIndividual = false) {
+        if (!rankKey) return '';
+        const winSuffix = (rankKey === 'win' && winCount > 1) ? `(${winCount}回)` : '';
+        if (rankKey === 'win') {
+            const icon = isIndividual ? '🏆' : '👑';
+            return `<span class="rd-trophy-badge gold" title="過去の${prefixLabel}最高成績：優勝${winSuffix}">${icon} ${prefixLabel} 優勝${winSuffix}</span>`;
+        }
+        if (rankKey === 'runnerUp') {
+            return `<span class="rd-trophy-badge silver" title="過去の${prefixLabel}最高成績：準優勝">🥈 ${prefixLabel} 準優勝</span>`;
+        }
+        if (rankKey === 'best4') {
+            return `<span class="rd-trophy-badge bronze" title="過去の${prefixLabel}最高成績：ベスト4">🥉 ${prefixLabel} ベスト4</span>`;
+        }
+        if (rankKey === 'best8') {
+            return `<span class="rd-trophy-badge blue" title="過去の${prefixLabel}最高成績：ベスト8">🏅 ${prefixLabel} ベスト8</span>`;
+        }
+        if (rankKey === 'participated') {
+            return `<span class="rd-trophy-badge slate" title="過去の${prefixLabel}最高成績：全国出場">🎫 ${prefixLabel} 出場</span>`;
+        }
+        return '';
+    }
+
+    // 固定他校選手から個人戦ファイターオブジェクトを構築
+    function buildRivalIndividualFighter(member, school, isNational = false) {
+        const sc = school || (ClubState.rivalSchools || []).find((s) => s.id === member.schoolId) || {
+            id: member.schoolId,
+            schoolName: member.schoolName,
+            pref: member.pref
+        };
+        const gradeLabel = `${member.grade || 3}年`;
+        const roleLabel = `${gradeLabel}・${member.archetypeName || '剣士'}`;
+        const face = ensureRivalMemberFace(member);
+        return {
+            id: member.id,
+            rivalMemberId: member.id,
+            schoolId: sc.id,
+            name: member.surname || String(member.name || '').split(' ')[0],
+            fullName: member.name,
+            schoolName: sc.schoolName,
+            pref: sc.pref,
+            grade: member.grade || 3,
+            role: roleLabel,
+            archetypeId: member.archetypeId,
+            archetypeName: member.archetypeName,
+            isMyClub: false,
+            isPlayer: false,
+            title: member.title || '実力者',
+            shortDesc: isNational
+                ? `${sc.pref}・${sc.schoolName}${gradeLabel}代表。「${member.title || '実力者'}」の異名をとる全国の猛者。`
+                : `${sc.pref}・${sc.schoolName}${gradeLabel}。「${member.title || '実力者'}」の異名をとる強豪剣士。`,
+            hp: member.maxHealth || 5,
+            maxHealth: member.maxHealth || 5,
+            fatigue: 0,
+            str: member.str,
+            agi: member.agi,
+            spi: member.spi,
+            skills: { ...(member.skills || { men: 30, kote: 30, do: 30, tsuki: 30 }) },
+            specialTechnique: member.specialTechnique || 'hien_men',
+            stance: member.favStance || 'chudan',
+            favStance: member.favStance || 'chudan',
+            condition: member.condition || 'normal',
+            careerHighlights: Array.isArray(member.careerHighlights) ? [...member.careerHighlights] : [],
+            armorTheme: null,
+            face: face,
+        };
+    }
+
+    // 固定他校から団体戦用5人チームオブジェクトを構築（戦力上位5名を選出しポジション適正順に配置）
+    function buildRivalTeamForTournament(school, isNational = false) {
+        if (!school) return null;
+        // 団体戦は1・2年生が主力（万一5名未満の場合は全学年プールから補完）
+        let pool = (school.members || []).filter((m) => (m.grade || 1) <= 2);
+        if (pool.length < 5) {
+            pool = [...(school.members || [])];
+        }
+        // 万一それでも5名未満なら一時補完
+        while (pool.length < 5) {
+            const added = createRivalMember(school, 1, getElapsedSchoolWeeks(ClubState.month, ClubState.week));
+            school.members.push(added);
+            pool.push(added);
+        }
+
+        // 戦力上位5名を選出（降順：[0]=最強エース .. [4]=5番手）
+        const top5 = [...pool]
+            .sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a))
+            .slice(0, 5);
+
+        // オーダー配置：大将=[0]最強、副将=[1]2番手、中堅=[2]3番手、先鋒=[3]4番手（敏捷高ければ先鋒）、次鋒=[4]5番手
+        const captainAce = top5[0];
+        const viceAce = top5[1];
+        const midAce = top5[2];
+        const pair = [top5[3], top5[4]].sort((a, b) => (b.agi || 0) - (a.agi || 0));
+        const ordered = [pair[0], pair[1], midAce, viceAce, captainAce];
+
+        const teamMembers = ordered.map((m, idx) => {
+            const gradeLabel = `${m.grade || 2}年`;
+            const face = ensureRivalMemberFace(m);
+            return {
+                id: m.id,
+                rivalMemberId: m.id,
+                schoolId: school.id,
+                schoolName: school.schoolName,
+                pref: school.pref,
+                name: m.surname || String(m.name || '').split(' ')[0],
+                fullName: m.name,
+                grade: m.grade || 2,
+                role: `${gradeLabel}・${POS_NAMES[idx]} (${m.archetypeName || '剣士'})`,
+                archetypeId: m.archetypeId,
+                archetypeName: m.archetypeName,
+                hp: m.maxHealth || 5,
+                maxHealth: m.maxHealth || 5,
+                fatigue: 0,
+                str: m.str,
+                agi: m.agi,
+                spi: m.spi,
+                skills: { ...(m.skills || { men: 30, kote: 30, do: 30, tsuki: 30 }) },
+                specialTechnique: m.specialTechnique || 'hien_men',
+                stance: m.favStance || 'chudan',
+                favStance: m.favStance || 'chudan',
+                condition: m.condition || 'normal',
+                careerHighlights: Array.isArray(m.careerHighlights) ? [...m.careerHighlights] : [],
+                face: face,
+            };
+        });
+
+        const totalPower = Math.round(teamMembers.reduce((sum, m) => sum + getMemberCombatPower(m), 0));
+        return {
+            schoolId: school.id,
+            schoolName: school.schoolName,
+            pref: school.pref,
+            totalPower: totalPower,
+            shortDesc: isNational
+                ? `${school.pref}代表。日頃の稽古で鍛え抜かれた実在の5人布陣（チーム戦力 ${totalPower}）。`
+                : `${school.pref}のライバル校。実在の主力5名で挑む新チーム布陣（チーム戦力 ${totalPower}）。`,
+            members: teamMembers,
+        };
+    }
+
     // 学校名から安定した実力ランク（Tier S/A: 名門, B: 標準, C: 新興）を判定
     function getSchoolPowerTier(schoolName, isNational = false, roundIdx = 0) {
         let randVal = Math.random();
@@ -3682,8 +4508,9 @@
         };
     }
 
-    // 16名（予選）または32名（全国）の本格トーナメントブラケットを生成
+    // 16名（予選）または32名（全国）の本格トーナメントブラケットを生成（固定他校の実在選手を配置）
     function createIndividualTournamentBracket(type, pref, participants) {
+        ensureRivalSchoolsInitialized();
         const isNational = type === 'interhigh_national';
         const totalRounds = isNational ? 5 : 4;
         const totalFighters = Math.pow(2, totalRounds); // 32名 または 16名
@@ -3720,12 +4547,6 @@
             });
         }
 
-        // 第1回戦（Round 0）への選手初期配置（シード配置）
-        const otherPrefs = PREFECTURES.filter((p) => p !== pref);
-        const nationalPrefPool = createShuffledPrefPool([pref]);
-        let nationalPrefCursor = 0;
-        const pickNationalPref = () => nationalPrefPool[nationalPrefCursor++] || getRandomItem(otherPrefs);
-
         // 自校選手のシード配置位置
         // 選手1（主将）：Match 0 の playerA（左上/先頭ブロック）
         // 選手2（仲間部員）：Match (firstRoundMatches / 2) の playerA（右下/別ブロック）
@@ -3741,90 +4562,140 @@
             rounds[0].matches[seed2MatchIdx].playerA = p2;
         }
 
-        // 残りの枠にライバル選手を配置（高校3年間鍛え上げた3年生中心）
+        // 固定他校から実在の出場選手を選出
+        const neededRivals = totalFighters - myFighters.length;
+        const selectedRivals = [];
+        const usedRivalIds = new Set();
+
+        const pushRival = (member, school) => {
+            if (!member || usedRivalIds.has(member.id) || selectedRivals.length >= neededRivals) return;
+            usedRivalIds.add(member.id);
+            selectedRivals.push(buildRivalIndividualFighter(member, school, isNational));
+        };
+
+        if (!isNational) {
+            // 県予選（16名）：自県7校から各校の実力上位2名ずつ（計14名）＋不足時は3番手最上位から補填
+            const localSchools = (ClubState.rivalSchools || []).filter((s) => s.isLocal);
+            const thirdCandidates = [];
+            localSchools.forEach((sc) => {
+                const sorted = [...(sc.members || [])].sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+                if (sorted[0]) pushRival(sorted[0], sc);
+                if (sorted[1]) pushRival(sorted[1], sc);
+                if (sorted[2]) thirdCandidates.push({ member: sorted[2], school: sc });
+            });
+            thirdCandidates.sort((a, b) => getMemberCombatPower(b.member) - getMemberCombatPower(a.member));
+            for (let i = 0; i < thirdCandidates.length && selectedRivals.length < neededRivals; i++) {
+                pushRival(thirdCandidates[i].member, thirdCandidates[i].school);
+            }
+        } else {
+            // 全国大会（32名）：自校が1名通過なら県予選の他校ライバル通過者も出場＋他46都道府県代表校の最強エースを選出
+            if (myFighters.length < 2 && ClubState.lastInterhighDistrictRivalQualifierId) {
+                const localQual = findRivalMemberById(ClubState.lastInterhighDistrictRivalQualifierId);
+                if (localQual) {
+                    const localSc = (ClubState.rivalSchools || []).find((s) => s.id === localQual.schoolId);
+                    pushRival(localQual, localSc);
+                }
+            }
+            const natSchools = (ClubState.rivalSchools || []).filter((s) => !s.isLocal);
+            const aces = natSchools
+                .map((sc) => {
+                    const sorted = [...(sc.members || [])].sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+                    return sorted[0] ? { member: sorted[0], school: sc } : null;
+                })
+                .filter(Boolean)
+                .sort((a, b) => getMemberCombatPower(b.member) - getMemberCombatPower(a.member));
+
+            // 全国トップ20校のエースを優先選出し、残り枠は他26都道府県からランダム選出
+            const topCount = Math.min(20, neededRivals - selectedRivals.length, aces.length);
+            for (let i = 0; i < topCount; i++) {
+                pushRival(aces[i].member, aces[i].school);
+            }
+            const restAces = aces.slice(topCount);
+            for (let i = restAces.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = restAces[i];
+                restAces[i] = restAces[j];
+                restAces[j] = tmp;
+            }
+            for (let i = 0; i < restAces.length && selectedRivals.length < neededRivals; i++) {
+                pushRival(restAces[i].member, restAces[i].school);
+            }
+        }
+
+        // 万一枠に満たない場合の安全フォールバック
+        while (selectedRivals.length < neededRivals) {
+            const oppPref = isNational ? getRandomItem(PREFECTURES.filter((p) => p !== pref)) : pref;
+            const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
+            const f = generateOpponentIndividual(oppSchool, oppPref, isNational, 0, selectedRivals.length);
+            selectedRivals.push({
+                id: `opp_${oppSchool}_${f.name}_${selectedRivals.length}`,
+                name: f.name,
+                fullName: f.fullName,
+                schoolName: f.schoolName,
+                pref: f.pref,
+                grade: f.grade,
+                role: f.role,
+                isMyClub: false,
+                isPlayer: false,
+                title: f.title,
+                shortDesc: f.shortDesc,
+                hp: f.hp,
+                maxHealth: f.hp,
+                fatigue: 0,
+                str: f.str,
+                agi: f.agi,
+                spi: f.spi,
+                skills: f.skills,
+                specialTechnique: f.specialTechnique,
+                stance: f.stance,
+                favStance: f.stance,
+                armorTheme: null,
+                face: f.face,
+            });
+        }
+
+        // 戦力降順にソートし、シード枠（反対山最奥・自校側山最奥・各ブロックシード）へ上位選手を配置
+        selectedRivals.sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+
+        const seedSlotCoords = isNational
+            ? [
+                { m: firstRoundMatches - 1, side: 'playerB' },                      // 第1シード（反対山最奥・決勝本命）
+                { m: Math.floor(firstRoundMatches / 2) - 1, side: 'playerB' },      // 第2シード（自校側山最奥・準決勝本命）
+                { m: 3, side: 'playerB' },                                          // 第3シード
+                { m: 11, side: 'playerB' },                                         // 第4シード
+                { m: 1, side: 'playerB' },
+                { m: 5, side: 'playerB' },
+                { m: 9, side: 'playerB' },
+                { m: 13, side: 'playerB' },
+            ]
+            : [
+                { m: firstRoundMatches - 1, side: 'playerB' },                      // 第1シード（反対山最奥）
+                { m: Math.floor(firstRoundMatches / 2) - 1, side: 'playerB' },      // 第2シード（自校側山最奥）
+                { m: 2, side: 'playerB' },
+                { m: 6, side: 'playerB' },
+            ];
+
+        let cursor = 0;
+        seedSlotCoords.forEach((coord) => {
+            const node = rounds[0].matches[coord.m];
+            if (node && !node[coord.side] && selectedRivals[cursor]) {
+                node[coord.side] = selectedRivals[cursor++];
+            }
+        });
+
+        // 残りの選手をシャッフルして空きスロットへ配置（自校1回戦の相手は中位〜下位帯からランダム配置）
+        const remaining = selectedRivals.slice(cursor);
+        for (let i = remaining.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = remaining[i];
+            remaining[i] = remaining[j];
+            remaining[j] = tmp;
+        }
+        let remIdx = 0;
         for (let m = 0; m < firstRoundMatches; m++) {
-            const matchNode = rounds[0].matches[m];
-
-            // トーナメント山に応じたシード階層の算出
-            let defaultSeedTier = 0;
-            if (isNational) {
-                // 32名（16試合）
-                if (m === firstRoundMatches - 1) {
-                    defaultSeedTier = 3; // 第1シード枠（反対山最奥・全国最強絶対王者・決勝本命）
-                } else if (m === Math.floor(firstRoundMatches / 2) - 1) {
-                    defaultSeedTier = 2; // 第2シード枠（自校側山最奥・準決勝本命・プレイヤー限界超え）
-                } else if (m % 4 === 3) {
-                    defaultSeedTier = 1; // 各ブロックのシード強豪（ベスト8級）
-                }
-            } else {
-                // 16名（8試合）
-                if (m === firstRoundMatches - 1) {
-                    defaultSeedTier = 2; // 反対山の大本命（第1シード）
-                } else if (m === 3 || m === 2 || m === 6) {
-                    defaultSeedTier = 1; // 準決勝・ベスト4候補
-                }
-            }
-
-            if (!matchNode.playerA) {
-                const oppPref = isNational ? pickNationalPref() : pref;
-                const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-                const fighter = generateOpponentIndividual(oppSchool, oppPref, isNational, defaultSeedTier, m * 2);
-                matchNode.playerA = {
-                    id: `opp_${oppSchool}_${fighter.name}_${m}a`,
-                    name: fighter.name,
-                    schoolName: fighter.schoolName,
-                    pref: fighter.pref,
-                    grade: fighter.grade,
-                    role: fighter.role,
-                    isMyClub: false,
-                    isPlayer: false,
-                    title: fighter.title,
-                    shortDesc: fighter.shortDesc,
-                    hp: fighter.hp,
-                    maxHealth: fighter.hp,
-                    fatigue: 0,
-                    str: fighter.str,
-                    agi: fighter.agi,
-                    spi: fighter.spi,
-                    skills: fighter.skills,
-                    specialTechnique: fighter.specialTechnique,
-                    stance: fighter.stance,
-                    favStance: fighter.stance,
-                    armorTheme: null,
-                };
-            }
-
-            if (!matchNode.playerB) {
-                const oppPref = isNational ? pickNationalPref() : pref;
-                const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-                // 自校選手と直接当たる枠（Match 0 の B枠、Match (firstRoundMatches / 2) の B枠）は 1回戦標準代表（seedTier = 0）
-                const isDirectOpponentOfMyClub = (m === 0 || m === Math.floor(firstRoundMatches / 2));
-                const slotTier = isDirectOpponentOfMyClub ? 0 : defaultSeedTier;
-                const fighter = generateOpponentIndividual(oppSchool, oppPref, isNational, slotTier, m * 2 + 1);
-                matchNode.playerB = {
-                    id: `opp_${oppSchool}_${fighter.name}_${m}b`,
-                    name: fighter.name,
-                    schoolName: fighter.schoolName,
-                    pref: fighter.pref,
-                    grade: fighter.grade,
-                    role: fighter.role,
-                    isMyClub: false,
-                    isPlayer: false,
-                    title: fighter.title,
-                    shortDesc: fighter.shortDesc,
-                    hp: fighter.hp,
-                    maxHealth: fighter.hp,
-                    fatigue: 0,
-                    str: fighter.str,
-                    agi: fighter.agi,
-                    spi: fighter.spi,
-                    skills: fighter.skills,
-                    specialTechnique: fighter.specialTechnique,
-                    stance: fighter.stance,
-                    favStance: fighter.stance,
-                    armorTheme: null,
-                };
-            }
+            const node = rounds[0].matches[m];
+            if (!node.playerA && remaining[remIdx]) node.playerA = remaining[remIdx++];
+            if (!node.playerB && remaining[remIdx]) node.playerB = remaining[remIdx++];
         }
 
         return {
@@ -4185,23 +5056,49 @@
         };
     }
 
-    // 12月3週：地区大会（都道府県予選・8校トーナメント：準々決勝、準決勝、決勝）
+    // 固定他校リストから団体戦用の実在チーム配列を構築（戦力順にシード配置するための準備）
+    function selectRivalTeamsForTeamTournament(isNational) {
+        ensureRivalSchoolsInitialized();
+        const needed = isNational ? 31 : 7;
+        let candidates = [];
+        if (!isNational) {
+            candidates = (ClubState.rivalSchools || []).filter((s) => s.isLocal);
+        } else {
+            const natSchools = (ClubState.rivalSchools || []).filter((s) => !s.isLocal);
+            const sorted = [...natSchools].sort((a, b) => getRivalSchoolTeamPower(b, true) - getRivalSchoolTeamPower(a, true));
+            const topCount = Math.min(20, sorted.length);
+            const topPart = sorted.slice(0, topCount);
+            const restPart = sorted.slice(topCount);
+            for (let i = restPart.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = restPart[i];
+                restPart[i] = restPart[j];
+                restPart[j] = tmp;
+            }
+            candidates = [...topPart, ...restPart.slice(0, Math.max(0, needed - topPart.length))];
+        }
+        return candidates
+            .slice(0, needed)
+            .map((sc) => buildRivalTeamForTournament(sc, isNational))
+            .filter(Boolean);
+    }
+
+    // 12月3週：地区大会（都道府県予選・8校実在トーナメント：準々決勝、準決勝、決勝）
     function triggerDistrictTournament() {
         const pref = ClubState.prefecture;
         const roundNames = ['地区予選 準々決勝', '地区予選 準決勝', '地区予選 決勝戦'];
-        const rounds = roundNames.map((rName, idx) => {
-            const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-            return {
-                roundIndex: idx,
-                roundName: rName,
-                oppTeam: generateOpponentTeam(oppSchool, pref, idx, false),
-            };
-        });
+        const rivalTeams = selectRivalTeamsForTeamTournament(false);
+        const rounds = roundNames.map((rName, idx) => ({
+            roundIndex: idx,
+            roundName: rName,
+            oppTeam: null, // ブラケットの勝ち上がり実在チームを自動同期
+        }));
 
         ClubState.currentMatchData = {
             type: 'district',
             title: `第${ClubState.year}期 ${pref}大会（地区予選）`,
             rounds: rounds,
+            initialRivalTeams: rivalTeams,
             currentRoundIdx: 0,
             activeBouts: null,
             isTournamentOver: false,
@@ -4228,25 +5125,21 @@
         return pool;
     }
 
-    // 3月4週：全国選抜大会（47都道府県代表・5回戦制トーナメント）
+    // 3月4週：全国選抜大会（全国代表32校実在トーナメント・5回戦制）
     function triggerNationalTournament() {
         const roundNames = ['全国選抜 1回戦', '全国選抜 2回戦', '全国選抜 準々決勝', '全国選抜 準決勝', '全国選抜 決勝戦'];
-        const prefPool = createShuffledPrefPool([ClubState.prefecture]);
-
-        const rounds = roundNames.map((rName, idx) => {
-            const p = prefPool[idx] || PREFECTURES.find((item) => item !== ClubState.prefecture);
-            const oppSchool = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-            return {
-                roundIndex: idx,
-                roundName: rName,
-                oppTeam: generateOpponentTeam(oppSchool, p, idx, true),
-            };
-        });
+        const rivalTeams = selectRivalTeamsForTeamTournament(true);
+        const rounds = roundNames.map((rName, idx) => ({
+            roundIndex: idx,
+            roundName: rName,
+            oppTeam: null, // ブラケットの勝ち上がり実在チームを自動同期
+        }));
 
         ClubState.currentMatchData = {
             type: 'national',
             title: `第${ClubState.year}回 全国高等学校剣道選抜大会`,
             rounds: rounds,
+            initialRivalTeams: rivalTeams,
             currentRoundIdx: 0,
             activeBouts: null,
             isTournamentOver: false,
@@ -4260,7 +5153,47 @@
         renderClubUI();
     }
 
-    // 団体戦用トーナメント表（ブラケット）の生成・進行同期（既存セーブデータにも対応）
+    // 実在チームデータ同士の団体戦をシミュレーション（勝者・勝数・連戦疲労反映）
+    function simulateRivalTeamMatch(teamA, teamB) {
+        const calcTeamEffPower = (td) => {
+            if (!td || !Array.isArray(td.members)) return 1000;
+            return td.members.reduce((sum, m) => {
+                const f = Math.min(80, Math.max(0, m.fatigue || 0));
+                const hpMod = Math.max(0.55, 1 - (f / 180));
+                return sum + getMemberCombatPower(m) * hpMod;
+            }, 0);
+        };
+        const pA = calcTeamEffPower(teamA);
+        const pB = calcTeamEffPower(teamB);
+        // 5人戦なので単発個人戦より戦力差が勝率に反映されやすい（2乗比）
+        const wA = pA * pA;
+        const wB = pB * pB;
+        const winProbA = wA / Math.max(1, wA + wB);
+        const winner = (Math.random() < winProbA) ? 'playerA' : 'playerB';
+        const diffRatio = Math.abs(pA - pB) / Math.max(1, pA + pB);
+        const winCnt = diffRatio > 0.12 ? (3 + (Math.random() < 0.6 ? 1 : 0)) : (2 + Math.floor(Math.random() * 2));
+        const loseCnt = Math.min(winCnt - 1, Math.max(0, Math.floor(Math.random() * winCnt)));
+        return { winner, winCnt, loseCnt };
+    }
+
+    // 団体戦勝ち上がりチームの全メンバーに連戦疲労を付与したクローンを返す
+    function cloneTeamWithBoutFatigue(teamNode) {
+        if (!teamNode) return null;
+        if (!teamNode.teamData || !Array.isArray(teamNode.teamData.members)) return teamNode;
+        const nextMembers = teamNode.teamData.members.map((m) => ({
+            ...m,
+            fatigue: Math.min(65, (m.fatigue || 0) + 12 + Math.floor(Math.random() * 4)),
+        }));
+        return {
+            ...teamNode,
+            teamData: {
+                ...teamNode.teamData,
+                members: nextMembers,
+            },
+        };
+    }
+
+    // 団体戦用トーナメント表（ブラケット）の生成・進行同期（実在固定校＆既存セーブデータ両対応）
     function ensureTeamTournamentBracket(match) {
         if (!match || match.isIndividual || !match.rounds || !match.rounds.length) return null;
         const totalRounds = match.rounds.length; // district: 3 (8校), national: 5 (32校)
@@ -4269,41 +5202,18 @@
         const myPref = ClubState.prefecture;
         const otherPrefs = PREFECTURES.filter((p) => p !== myPref);
 
-        const makeTeamFighter = (schoolName, pref, isMyClub = false) => ({
-            id: isMyClub ? 'my_team' : `team_${schoolName}_${pref}_${Math.random().toString(36).slice(2, 7)}`,
+        const makeTeamFighter = (schoolName, pref, isMyClub = false, teamData = null) => ({
+            id: isMyClub ? 'my_team' : ((teamData && teamData.schoolId) ? teamData.schoolId : `team_${schoolName}_${pref}_${Math.random().toString(36).slice(2, 7)}`),
+            schoolId: (teamData && teamData.schoolId) || null,
             name: schoolName,
             schoolName: pref || '',
             pref: pref || '',
             isMyClub: !!isMyClub,
             isPlayer: !!isMyClub,
+            teamData: teamData || null,
         });
 
         if (!match.bracket || !match.bracket.rounds || match.bracket.rounds.length !== totalRounds) {
-            const usedNames = new Set([ClubState.schoolName]);
-            const usedPrefs = new Set([myPref]);
-            match.rounds.forEach((r) => {
-                if (r && r.oppTeam && r.oppTeam.schoolName) usedNames.add(r.oppTeam.schoolName);
-                if (isNational && r && r.oppTeam && r.oppTeam.pref) usedPrefs.add(r.oppTeam.pref);
-            });
-
-            const dummyPrefPool = isNational ? createShuffledPrefPool([...usedPrefs]) : [];
-            let dummyPrefCursor = 0;
-            const pickDummyPref = () => {
-                if (!isNational) return myPref;
-                return dummyPrefPool[dummyPrefCursor++] || getRandomItem(otherPrefs);
-            };
-
-            const pickDummySchool = () => {
-                for (let tries = 0; tries < 20; tries++) {
-                    const cand = `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-                    if (!usedNames.has(cand)) {
-                        usedNames.add(cand);
-                        return cand;
-                    }
-                }
-                return `${getRandomItem(SCHOOL_PREFIXES)}高校`;
-            };
-
             const bracketRounds = [];
             for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
                 const matchCount = Math.pow(2, totalRounds - 1 - rIdx);
@@ -4326,108 +5236,87 @@
                 bracketRounds.push({ roundIdx: rIdx, roundName: rName, matches });
             }
 
-            // 1回戦の全スロットを配置（スロット0に自校、自校の各回戦相手は各山の代表スロットに配置）
             const r0Matches = bracketRounds[0].matches;
-            r0Matches[0].playerA = makeTeamFighter(ClubState.schoolName, myPref, true);
-            const r0Opp = match.rounds[0]?.oppTeam;
-            r0Matches[0].playerB = makeTeamFighter(
-                r0Opp ? r0Opp.schoolName : pickDummySchool(),
-                r0Opp ? r0Opp.pref : pickDummyPref(),
-                false
-            );
+            r0Matches[0].playerA = makeTeamFighter(ClubState.schoolName, myPref, true, null);
 
-            // 自校と rIdx (>=1) で当たる相手校を、対応するサブツリーの先頭スロットに配置
-            const scheduledOppSlots = new Map();
-            for (let rIdx = 1; rIdx < totalRounds; rIdx++) {
-                const oppTeam = match.rounds[rIdx]?.oppTeam;
-                if (oppTeam) {
-                    const slotIdx = Math.pow(2, rIdx); // r1->slot2(m1.A), r2->slot4(m2.A), r3->slot8(m4.A), r4->slot16(m8.A)
-                    scheduledOppSlots.set(slotIdx, makeTeamFighter(oppTeam.schoolName, oppTeam.pref, false));
+            // 実在固定校チーム配列（initialRivalTeams）がある場合は全枠に実在校をシード配置
+            const initialTeams = Array.isArray(match.initialRivalTeams) && match.initialRivalTeams.length > 0
+                ? [...match.initialRivalTeams]
+                : selectRivalTeamsForTeamTournament(isNational);
+
+            // 戦力降順ソートして上位校を反対山最奥・自校側山最奥などのシード枠へ配置
+            initialTeams.sort((a, b) => (b.totalPower || 0) - (a.totalPower || 0));
+            const firstRoundMatchCount = r0Matches.length; // district: 4, national: 16
+            const seedCoords = isNational
+                ? [
+                    { m: firstRoundMatchCount - 1, side: 'playerB' },                 // 第1シード（反対山最奥）
+                    { m: Math.floor(firstRoundMatchCount / 2) - 1, side: 'playerB' }, // 第2シード（自校側山最奥）
+                    { m: 3, side: 'playerB' },
+                    { m: 11, side: 'playerB' },
+                    { m: 1, side: 'playerB' },
+                    { m: 5, side: 'playerB' },
+                    { m: 9, side: 'playerB' },
+                    { m: 13, side: 'playerB' },
+                ]
+                : [
+                    { m: firstRoundMatchCount - 1, side: 'playerB' },                 // 第1シード（反対山最奥）
+                    { m: 1, side: 'playerB' },                                        // 第2シード（自校側準決勝候補）
+                ];
+
+            let tCursor = 0;
+            seedCoords.forEach((coord) => {
+                const node = r0Matches[coord.m];
+                if (node && !node[coord.side] && initialTeams[tCursor]) {
+                    const td = initialTeams[tCursor++];
+                    node[coord.side] = makeTeamFighter(td.schoolName, td.pref, false, td);
+                }
+            });
+
+            // 残りの実在校をシャッフルして空きスロットへ配置
+            const restTeams = initialTeams.slice(tCursor);
+            for (let i = restTeams.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = restTeams[i];
+                restTeams[i] = restTeams[j];
+                restTeams[j] = tmp;
+            }
+            let rCursor = 0;
+            for (let mIdx = 0; mIdx < firstRoundMatchCount; mIdx++) {
+                const node = r0Matches[mIdx];
+                if (!node.playerA && restTeams[rCursor]) {
+                    const td = restTeams[rCursor++];
+                    node.playerA = makeTeamFighter(td.schoolName, td.pref, false, td);
+                }
+                if (!node.playerB && restTeams[rCursor]) {
+                    const td = restTeams[rCursor++];
+                    node.playerB = makeTeamFighter(td.schoolName, td.pref, false, td);
                 }
             }
 
-            for (let mIdx = 1; mIdx < r0Matches.length; mIdx++) {
-                const slotA = mIdx * 2;
-                const slotB = mIdx * 2 + 1;
-                r0Matches[mIdx].playerA = scheduledOppSlots.get(slotA) || makeTeamFighter(pickDummySchool(), pickDummyPref(), false);
-                r0Matches[mIdx].playerB = scheduledOppSlots.get(slotB) || makeTeamFighter(pickDummySchool(), pickDummyPref(), false);
+            // 1回戦の対戦相手を match.rounds[0].oppTeam に設定
+            if (r0Matches[0].playerB && r0Matches[0].playerB.teamData) {
+                match.rounds[0].oppTeam = r0Matches[0].playerB.teamData;
             }
+            // initialRivalTeams はブラケットに格納済みのため軽量化のため削除
+            delete match.initialRivalTeams;
 
             match.bracket = {
                 type: match.type,
                 isTeamBracket: true,
+                isPersistentRivalBracket: true,
                 totalSlots: totalSlots,
                 totalRounds: totalRounds,
                 currentRoundIdx: match.currentRoundIdx || 0,
                 rounds: bracketRounds,
             };
-        } else if (isNational && match.bracket.rounds[0]) {
-            // 既存セーブデータの全国大会ブラケットに都道府県重複があれば自動修復
-            const r0Matches = match.bracket.rounds[0].matches || [];
-            const protectedIds = new Set();
-            const seenPrefs = new Set([myPref]);
-
-            // 自校および match.rounds で確定している対戦校の県を優先確保
-            const scheduledNames = new Set(match.rounds.map((r) => r?.oppTeam?.schoolName).filter(Boolean));
-            r0Matches.forEach((node) => {
-                [node.playerA, node.playerB].forEach((team) => {
-                    if (!team) return;
-                    if (team.isMyClub) {
-                        protectedIds.add(team.id);
-                    } else if (scheduledNames.has(team.name) && team.pref && !seenPrefs.has(team.pref)) {
-                        seenPrefs.add(team.pref);
-                        protectedIds.add(team.id);
-                    }
-                });
-            });
-
-            // 既存の全使用県を除外した未使用県プールを用意
-            const allCurrentPrefs = new Set(seenPrefs);
-            r0Matches.forEach((node) => {
-                [node.playerA, node.playerB].forEach((team) => {
-                    if (team && team.pref) allCurrentPrefs.add(team.pref);
-                });
-            });
-            const repairPool = createShuffledPrefPool([...allCurrentPrefs]);
-            let repairCursor = 0;
-
-            const syncTeamPrefAcrossRounds = (teamId, oldName, oldPref, newPref) => {
-                match.bracket.rounds.forEach((br) => {
-                    (br.matches || []).forEach((nd) => {
-                        [nd.playerA, nd.playerB].forEach((t) => {
-                            if (!t) return;
-                            if ((teamId && t.id === teamId) || (t.name === oldName && t.pref === oldPref)) {
-                                t.pref = newPref;
-                                t.schoolName = newPref;
-                            }
-                        });
-                    });
-                });
-            };
-
-            r0Matches.forEach((node) => {
-                [node.playerA, node.playerB].forEach((team) => {
-                    if (!team || protectedIds.has(team.id)) return;
-                    if (!team.pref || seenPrefs.has(team.pref)) {
-                        const newPref = repairPool[repairCursor++];
-                        if (newPref) {
-                            const oldPref = team.pref;
-                            syncTeamPrefAcrossRounds(team.id, team.name, oldPref, newPref);
-                            seenPrefs.add(newPref);
-                        }
-                    } else {
-                        seenPrefs.add(team.pref);
-                    }
-                });
-            });
         }
 
         const bracket = match.bracket;
         bracket.currentRoundIdx = match.currentRoundIdx || 0;
+        const isPersistent = !!bracket.isPersistentRivalBracket;
 
-        // 現在ラウンドより前の試合はすべて決着済みとして進出を同期
         const simDummyScore = () => {
-            const winCnt = 2 + Math.floor(Math.random() * 3); // 2〜4勝
+            const winCnt = 2 + Math.floor(Math.random() * 3);
             const loseCnt = Math.floor(Math.random() * winCnt);
             return [winCnt, loseCnt];
         };
@@ -4435,20 +5324,6 @@
         for (let rIdx = 0; rIdx < totalRounds; rIdx++) {
             const bRound = bracket.rounds[rIdx];
             if (!bRound) continue;
-
-            // 自校マッチ（mIdx === 0）の対戦相手を match.rounds[rIdx].oppTeam と同期
-            if (rIdx <= match.currentRoundIdx) {
-                const myMatch = bRound.matches[0];
-                if (myMatch) {
-                    if (!myMatch.playerA) {
-                        myMatch.playerA = makeTeamFighter(ClubState.schoolName, myPref, true);
-                    }
-                    const oppTeam = match.rounds[rIdx]?.oppTeam;
-                    if (oppTeam && (!myMatch.playerB || myMatch.playerB.name !== oppTeam.schoolName)) {
-                        myMatch.playerB = makeTeamFighter(oppTeam.schoolName, oppTeam.pref, false);
-                    }
-                }
-            }
 
             if (rIdx < match.currentRoundIdx) {
                 bRound.matches.forEach((node, mIdx) => {
@@ -4461,38 +5336,65 @@
                                 node.scoreA = ['勝'];
                                 node.scoreB = ['敗'];
                             }
+                        } else if (isPersistent && node.playerA.teamData && node.playerB.teamData) {
+                            // 実在固定校同士の5人チーム戦力シミュレーション
+                            const sim = simulateRivalTeamMatch(node.playerA.teamData, node.playerB.teamData);
+                            node.winner = sim.winner;
+                            node.scoreA = sim.winner === 'playerA' ? [`${sim.winCnt}勝`] : [`${sim.loseCnt}勝`];
+                            node.scoreB = sim.winner === 'playerB' ? [`${sim.winCnt}勝`] : [`${sim.loseCnt}勝`];
                         } else {
-                            // 自校の次戦以降に当たる予定校がいる場合は確実に勝ち上がらせる
+                            // 旧セーブデータ互換フォールバック
                             const nextRoundOppName = match.rounds[rIdx + 1]?.oppTeam?.schoolName;
-                            const isAScheduled = nextRoundOppName && node.playerA.name === nextRoundOppName;
-                            const isBScheduled = nextRoundOppName && node.playerB.name === nextRoundOppName;
-                            // さらに先（準決勝・決勝）の予定校も温存
                             const futureOppNames = match.rounds.slice(rIdx + 1).map((r) => r?.oppTeam?.schoolName).filter(Boolean);
-                            const isAFuture = isAScheduled || futureOppNames.includes(node.playerA.name);
-                            const isBFuture = isBScheduled || futureOppNames.includes(node.playerB.name);
-
+                            const isAFuture = (nextRoundOppName && node.playerA.name === nextRoundOppName) || futureOppNames.includes(node.playerA.name);
+                            const isBFuture = (nextRoundOppName && node.playerB.name === nextRoundOppName) || futureOppNames.includes(node.playerB.name);
                             if (isAFuture && !isBFuture) node.winner = 'playerA';
                             else if (isBFuture && !isAFuture) node.winner = 'playerB';
                             else node.winner = Math.random() < 0.5 ? 'playerA' : 'playerB';
-
                             const [w, l] = simDummyScore();
                             node.scoreA = node.winner === 'playerA' ? [`${w}勝`] : [`${l}勝`];
                             node.scoreB = node.winner === 'playerB' ? [`${w}勝`] : [`${l}勝`];
                         }
                     }
 
-                    // 勝者を次ラウンドへ進出
+                    // 勝者を次ラウンドへ進出（実在チームは連戦疲労を反映）
                     const nextRound = bracket.rounds[rIdx + 1];
                     if (nextRound && node.played && node.winner) {
-                        const winnerTeam = node.winner === 'playerA' ? node.playerA : node.playerB;
+                        const rawWinner = node.winner === 'playerA' ? node.playerA : node.playerB;
                         const nextMatchIdx = Math.floor(mIdx / 2);
                         const isNextA = (mIdx % 2 === 0);
-                        if (nextRound.matches[nextMatchIdx]) {
-                            if (isNextA) nextRound.matches[nextMatchIdx].playerA = winnerTeam;
-                            else nextRound.matches[nextMatchIdx].playerB = winnerTeam;
+                        const targetNextNode = nextRound.matches[nextMatchIdx];
+                        if (targetNextNode) {
+                            const existingTarget = isNextA ? targetNextNode.playerA : targetNextNode.playerB;
+                            if (!existingTarget) {
+                                const advancedTeam = (!rawWinner.isMyClub && isPersistent)
+                                    ? cloneTeamWithBoutFatigue(rawWinner)
+                                    : rawWinner;
+                                if (isNextA) targetNextNode.playerA = advancedTeam;
+                                else targetNextNode.playerB = advancedTeam;
+                            }
                         }
                     }
                 });
+            }
+
+            // 自校マッチ（mIdx === 0）と match.rounds[rIdx].oppTeam を双方向同期
+            if (rIdx <= match.currentRoundIdx) {
+                const myMatch = bRound.matches[0];
+                if (myMatch) {
+                    if (!myMatch.playerA) {
+                        myMatch.playerA = makeTeamFighter(ClubState.schoolName, myPref, true, null);
+                    }
+                    if (isPersistent && myMatch.playerB && myMatch.playerB.teamData) {
+                        // 実在勝ち上がりチームを対戦相手として同期
+                        match.rounds[rIdx].oppTeam = myMatch.playerB.teamData;
+                    } else {
+                        const oppTeam = match.rounds[rIdx]?.oppTeam;
+                        if (oppTeam && (!myMatch.playerB || myMatch.playerB.name !== oppTeam.schoolName)) {
+                            myMatch.playerB = makeTeamFighter(oppTeam.schoolName, oppTeam.pref, false, oppTeam);
+                        }
+                    }
+                }
             }
         }
 
@@ -4507,6 +5409,187 @@
         }
 
         return bracket;
+    }
+
+    // 大会終了時に未消化ラウンドを最後までシミュレートし、他校選手・他校の戦歴および全国大会最高順位を記録
+    function recordTournamentRivalHighlights(match) {
+        if (!match) return;
+        if (!match.isIndividual) {
+            ensureTeamTournamentBracket(match);
+        }
+        if (!match.bracket || !Array.isArray(match.bracket.rounds)) return;
+        const rounds = match.bracket.rounds;
+        const totalRounds = rounds.length;
+        if (totalRounds < 2) return;
+
+        // 自校が途中敗退した場合でも、残りラウンドの勝敗を確定させて優勝・準優勝・ベスト4・ベスト8を決定する
+        for (let r = 0; r < totalRounds; r++) {
+            const curRound = rounds[r];
+            const nextRound = rounds[r + 1];
+            if (!curRound || !Array.isArray(curRound.matches)) continue;
+            curRound.matches.forEach((node, mIdx) => {
+                if (!node.played && node.playerA && node.playerB) {
+                    node.played = true;
+                    if (match.isIndividual) {
+                        const pA = getMemberCombatPower(node.playerA);
+                        const pB = getMemberCombatPower(node.playerB);
+                        const winRateA = pA / Math.max(1, pA + pB);
+                        node.winner = (Math.random() < winRateA) ? 'playerA' : 'playerB';
+                    } else if (node.playerA.teamData && node.playerB.teamData) {
+                        const sim = simulateRivalTeamMatch(node.playerA.teamData, node.playerB.teamData);
+                        node.winner = sim.winner;
+                    } else {
+                        node.winner = Math.random() < 0.5 ? 'playerA' : 'playerB';
+                    }
+                }
+                if (nextRound && node.played && node.winner) {
+                    const winnerEntity = node.winner === 'playerA' ? node.playerA : node.playerB;
+                    const nextMatchIdx = Math.floor(mIdx / 2);
+                    const isNextA = (mIdx % 2 === 0);
+                    const targetNode = nextRound.matches[nextMatchIdx];
+                    if (targetNode) {
+                        if (isNextA && !targetNode.playerA) targetNode.playerA = winnerEntity;
+                        if (!isNextA && !targetNode.playerB) targetNode.playerB = winnerEntity;
+                    }
+                }
+            });
+        }
+
+        if (match.isIndividual) {
+            const isNat = match.type === 'interhigh_national';
+            const labelPrefix = isNat ? 'IH全国' : '県個人';
+            const firstRound = rounds[0];
+            const qfRound = totalRounds >= 3 ? rounds[totalRounds - 3] : null;
+            const semiRound = rounds[totalRounds - 2];
+            const finalRound = rounds[totalRounds - 1];
+
+            // 全国出場（1回戦）
+            if (isNat && firstRound && Array.isArray(firstRound.matches)) {
+                firstRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((f) => {
+                        if (f && !f.isMyClub && f.schoolId) {
+                            updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'participated');
+                        }
+                    });
+                });
+            }
+            // 準々決勝進出（ベスト8）
+            if (isNat && qfRound && Array.isArray(qfRound.matches)) {
+                qfRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((f) => {
+                        if (f && !f.isMyClub && f.schoolId) {
+                            updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best8');
+                        }
+                    });
+                });
+            }
+            // 準決勝進出（ベスト4）
+            if (semiRound && Array.isArray(semiRound.matches)) {
+                semiRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((f) => {
+                        if (f && !f.isMyClub && f.rivalMemberId) {
+                            recordRivalMemberHighlight(f.rivalMemberId, `${f.grade || 3}年 ${labelPrefix}ベスト4`);
+                            if (isNat && f.schoolId) {
+                                updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best4');
+                            }
+                        }
+                    });
+                });
+            }
+            // 決勝進出（優勝・準優勝）
+            if (finalRound && finalRound.matches && finalRound.matches[0]) {
+                const fm = finalRound.matches[0];
+                const finalists = [
+                    { f: fm.playerA, side: 'playerA' },
+                    { f: fm.playerB, side: 'playerB' },
+                ];
+                let rivalQualifierId = null;
+                finalists.forEach(({ f, side }) => {
+                    if (!f || f.isMyClub || !f.rivalMemberId) return;
+                    const isChamp = fm.played && fm.winner === side;
+                    const rankText = isChamp ? '優勝' : '準優勝';
+                    recordRivalMemberHighlight(f.rivalMemberId, `${f.grade || 3}年 ${labelPrefix}${rankText}`);
+                    if (isNat && f.schoolId) {
+                        updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', isChamp ? 'win' : 'runnerUp');
+                        if (isChamp) {
+                            recordRivalSchoolAchievement(f.schoolId, 'ihNationalWins');
+                        }
+                    }
+                    if (match.type === 'interhigh_district' && !rivalQualifierId) {
+                        rivalQualifierId = f.rivalMemberId;
+                    }
+                });
+                if (match.type === 'interhigh_district') {
+                    ClubState.lastInterhighDistrictRivalQualifierId = rivalQualifierId;
+                }
+            }
+        } else {
+            const isNat = match.type === 'national';
+            const labelPrefix = isNat ? '全国選抜' : '地区団体';
+            const firstRound = rounds[0];
+            const qfRound = totalRounds >= 3 ? rounds[totalRounds - 3] : null;
+            const semiRound = rounds[totalRounds - 2];
+            const finalRound = rounds[totalRounds - 1];
+
+            const recordTeamHighlight = (teamNode, rankText) => {
+                if (!teamNode || teamNode.isMyClub || !teamNode.teamData || !Array.isArray(teamNode.teamData.members)) return;
+                teamNode.teamData.members.forEach((m) => {
+                    if (m && m.rivalMemberId) {
+                        recordRivalMemberHighlight(m.rivalMemberId, `${m.grade || 2}年 ${labelPrefix}${rankText}`);
+                    }
+                });
+            };
+
+            // 全国出場（1回戦）
+            if (isNat && firstRound && Array.isArray(firstRound.matches)) {
+                firstRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((t) => {
+                        if (t && !t.isMyClub && t.schoolId) {
+                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'participated');
+                        }
+                    });
+                });
+            }
+            // 準々決勝進出（ベスト8）
+            if (isNat && qfRound && Array.isArray(qfRound.matches)) {
+                qfRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((t) => {
+                        if (t && !t.isMyClub && t.schoolId) {
+                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best8');
+                        }
+                    });
+                });
+            }
+            // 準決勝進出（ベスト4）
+            if (semiRound && Array.isArray(semiRound.matches)) {
+                semiRound.matches.forEach((m) => {
+                    [m.playerA, m.playerB].forEach((t) => {
+                        recordTeamHighlight(t, 'ベスト4');
+                        if (isNat && t && !t.isMyClub && t.schoolId) {
+                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best4');
+                        }
+                    });
+                });
+            }
+            // 決勝進出（優勝・準優勝）
+            if (finalRound && finalRound.matches && finalRound.matches[0]) {
+                const fm = finalRound.matches[0];
+                [
+                    { t: fm.playerA, side: 'playerA' },
+                    { t: fm.playerB, side: 'playerB' },
+                ].forEach(({ t, side }) => {
+                    if (!t || t.isMyClub) return;
+                    const isChamp = fm.played && fm.winner === side;
+                    recordTeamHighlight(t, isChamp ? '優勝' : '準優勝');
+                    if (isNat && t.schoolId) {
+                        updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', isChamp ? 'win' : 'runnerUp');
+                    }
+                    if (isChamp && t.schoolId) {
+                        recordRivalSchoolAchievement(t.schoolId, isNat ? 'nationalWins' : 'districtWins');
+                    }
+                });
+            }
+        }
     }
 
     function setupCurrentBouts() {
@@ -5142,7 +6225,7 @@
             document.body.classList.add('bg-national');
         } else if (tourneyType === 'district' || tourneyType === 'interhigh_district') {
             document.body.classList.add('bg-district');
-        } else if (tourneyType === 'dojo') {
+        } else if (tourneyType === 'dojo' || tourneyType === 'practice_match') {
             document.body.classList.add('bg-dojo');
         }
     }
@@ -5532,6 +6615,10 @@
             stopClubMiniCharaLoop();
             if (window.KendoBGM && window.KendoBGM.play) window.KendoBGM.play('club');
             renderHistoryScreen(container);
+        } else if (ClubState.viewPhase === 'rival_directory') {
+            stopClubMiniCharaLoop();
+            if (window.KendoBGM && window.KendoBGM.play) window.KendoBGM.play('club');
+            renderRivalDirectoryScreen(container);
         } else if (ClubState.viewPhase === 'tournament_opening') {
             stopClubMiniCharaLoop();
             if (window.KendoBGM && window.KendoBGM.stop) window.KendoBGM.stop();
@@ -5937,11 +7024,21 @@
 
         sanitizeSpecialPracticePairs();
 
+        // 選手カードと同じ並び順（大将→副将→中堅→次鋒→先鋒→控え(戦力降順)）を構築
+        const cardOrderedIds = [];
+        for (let idx = POS_NAMES.length - 1; idx >= 0; idx--) {
+            if (ClubState.order[idx]) cardOrderedIds.push(ClubState.order[idx]);
+        }
+        const cardOrderedMembers = [
+            ...cardOrderedIds.map((id) => (ClubState.members || []).find((m) => m.id === id)).filter(Boolean),
+            ...getBenchMembers(),
+        ];
+
         // 各部員の担当稽古セレクトボックスHTML生成ヘルパー（特訓：選手名 含む）
         const renderMemberPracticeSelectorHtml = (targetMember) => {
             if (!targetMember) return '';
             const cur = targetMember.assignedPractice || 'suburi';
-            const otherMembers = (ClubState.members || []).filter((other) => other.id !== targetMember.id);
+            const otherMembers = cardOrderedMembers.filter((other) => other.id !== targetMember.id);
             const specialOptionsHtml = otherMembers.length > 0 ? `
                 <optgroup label="── 🤝 相互特訓 ──">
                     ${otherMembers.map((other) => {
@@ -6001,13 +7098,14 @@
                                 <div class="member-header-title-line">
                                     <span class="member-pos-badge">${pos}</span>
                                     <span class="member-name" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
                                     <span class="member-grade-badge">${m.grade}年</span>
-                                    <span class="member-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span>
+                                </div>
+                                ${(m.isPlayer || isIndivEntry || isIHQual) ? `
+                                <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap;">
+                                    ${m.isPlayer ? '<span class="member-captain-badge" title="剣道部 主将（プレイヤー）">👑 主将</span>' : ''}
                                     ${isIndivEntry ? '<span class="member-indiv-entry-badge" title="部内決定戦で選出された個人戦代表">🎯 個人代表</span>' : ''}
                                     ${isIHQual ? '<span class="member-ih-badge" title="全国高校総体（インターハイ）個人戦 出場権獲得！">👑 IH個人出場</span>' : ''}
-                                </div>
+                                </div>` : ''}
                             </div>
                         </div>
                         ${m.isClubDual ? `
@@ -6041,7 +7139,7 @@
                                 const fatigueTitle = (effHp < m.maxHealth)
                                     ? `疲労度: ${m.fatigue}% ｜ 疲労により試合中最大HPが${effHp}に低下中（基礎:${m.maxHealth}）`
                                     : `疲労度: ${m.fatigue}%（試合中最大HP:${effHp}）`;
-                                return `<span class="fatigue-label" title="${fatigueTitle}">疲労度: ${m.fatigue}%${hpNotice}</span>`;
+                                return `<div class="fatigue-label-row"><span class="fatigue-label" title="${fatigueTitle}">疲労度: ${m.fatigue}%${hpNotice}</span><span class="member-cond fatigue-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span></div>`;
                             })()}
                             <div class="fatigue-bar-wrap">
                                 <div class="fatigue-bar-fill ${m.fatigue > 60 ? 'high' : ''}" style="width: ${m.fatigue}%;"></div>
@@ -6051,13 +7149,13 @@
                     </div>
                 </div>
             `;
-        }).join('');
+        }).reverse().join('');
 
         // 控え部員一覧（戦力降順）
         const benchMembers = getBenchMembers();
 
-        // 控え部員カード（右から左へ戦力順になるよう、仕切り・オーダー側（右）に戦力上位を配置）
-        const benchCardsHtml = [...benchMembers].reverse().map((m) => {
+        // 控え部員カード（RTLグリッドで大将→副将→中堅→次鋒→先鋒に続き、右から左・上から下へ戦力順に並べる）
+        const benchCardsHtml = benchMembers.map((m) => {
             const cond = CONDITION_DATA[m.condition] || CONDITION_DATA.normal;
             const isIHQual = isInterhighQualified(m.id);
             const isIndivEntry = isIndividualEntryMember(m.id);
@@ -6072,13 +7170,14 @@
                                 <div class="member-header-title-line">
                                     <span class="member-pos-badge bench">控え</span>
                                     <span class="member-name" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
                                     <span class="member-grade-badge">${m.grade}年</span>
-                                    <span class="member-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span>
+                                </div>
+                                ${(m.isPlayer || isIndivEntry || isIHQual) ? `
+                                <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap;">
+                                    ${m.isPlayer ? '<span class="member-captain-badge" title="剣道部 主将（プレイヤー）">👑 主将</span>' : ''}
                                     ${isIndivEntry ? '<span class="member-indiv-entry-badge" title="部内決定戦で選出された個人戦代表">🎯 個人代表</span>' : ''}
                                     ${isIHQual ? '<span class="member-ih-badge" title="全国高校総体（インターハイ）個人戦 出場権獲得！">👑 IH個人出場</span>' : ''}
-                                </div>
+                                </div>` : ''}
                             </div>
                         </div>
                         ${m.isClubDual ? `
@@ -6112,7 +7211,7 @@
                                 const fatigueTitle = (effHp < m.maxHealth)
                                     ? `疲労度: ${m.fatigue}% ｜ 疲労により試合中最大HPが${effHp}に低下中（基礎:${m.maxHealth}）`
                                     : `疲労度: ${m.fatigue}%（試合中最大HP:${effHp}）`;
-                                return `<span class="fatigue-label" title="${fatigueTitle}">疲労度: ${m.fatigue}%${hpNotice}</span>`;
+                                return `<div class="fatigue-label-row"><span class="fatigue-label" title="${fatigueTitle}">疲労度: ${m.fatigue}%${hpNotice}</span><span class="member-cond fatigue-cond ${cond.textClass}" title="調子: ${cond.label}">${cond.icon}</span></div>`;
                             })()}
                             <div class="fatigue-bar-wrap">
                                 <div class="fatigue-bar-fill ${m.fatigue > 60 ? 'high' : ''}" style="width: ${m.fatigue}%;"></div>
@@ -6140,8 +7239,8 @@
             </div>
         `;
 
-        // マンツーマン特訓ペア選択（選手A・選手Bの任意の2名・主将以外の仲間同士も可）
-        const allMembers = ClubState.members || [];
+        // マンツーマン特訓ペア選択（選手A・選手Bの任意の2名・選手カードと同じ並び順）
+        const allMembers = cardOrderedMembers;
         let partnerAId = ClubState.selectedSpecialPartnerAId;
         if (!partnerAId || !allMembers.some((m) => m.id === partnerAId)) {
             partnerAId = captain ? captain.id : (allMembers[0] ? allMembers[0].id : null);
@@ -6248,6 +7347,9 @@
                             <button type="button" class="btn-view-history btn-header-compact" onclick="window.KendoClub.openHistoryScreen()" title="歴代戦績・トロフィーを見る">
                                 🏆 戦績
                             </button>
+                            <button type="button" class="btn-view-rivals btn-header-compact" onclick="window.KendoClub.openRivalDirectory()" title="自校・県内参加校・全国代表校・注目選手名鑑を見る">
+                                📖 選手名鑑
+                            </button>
                             <button type="button" class="btn-view-log btn-header-compact" onclick="window.KendoClub.openClubLogModal()" title="部活動日誌・データ管理を開く">
                                 📜 日誌
                             </button>
@@ -6281,10 +7383,6 @@
                     <div class="section-title-wrap">
                         <div class="section-title-left">
                             <h3>👥 出場オーダー ＆ 控え部員</h3>
-                            <div class="order-scroll-controls">
-                                <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(-280)" title="左へスクロール">◀</button>
-                                <button type="button" class="btn-scroll-nav" onclick="window.KendoClub.scrollOrderList(280)" title="右へスクロール">▶</button>
-                            </div>
                         </div>
                         <div class="section-title-actions">
                             <button type="button" class="btn-kachinuki-launch" onclick="window.KendoClub.openKachinukiSelection()" ${memberCount < 2 ? 'disabled title="部員が2名以上いると開催できます"' : 'title="部内の勝ち抜き連戦で大将・副将など出場選手と序列を決定（週消費なし）"'}>
@@ -6296,14 +7394,11 @@
                         </div>
                     </div>
 
-                    <div class="club-members-grid">
-                        ${benchMembers.length ? benchCardsHtml : emptyBenchCardHtml}
-                        <div class="order-scroll-divider" title="ここから出場オーダー（先鋒〜大将）">
-                            <span class="divider-line"></span>
-                            <span class="divider-text">出場オーダー ➔</span>
-                            <span class="divider-line"></span>
+                    <div class="club-members-scroll-wrap">
+                        <div class="club-members-grid">
+                            ${memberCardsHtml}
+                            ${benchMembers.length ? benchCardsHtml : ''}
                         </div>
-                        ${memberCardsHtml}
                     </div>
                 </div>
 
@@ -6804,6 +7899,242 @@
         `;
     }
 
+    // 選手名鑑・全国注目選手一覧画面（自校＋県内7校＋他46都道府県代表校）
+    function renderRivalDirectoryScreen(container) {
+        ensureRivalSchoolsInitialized();
+        const tab = ClubState.rivalDirectoryTab || 'local';
+        const filter = ClubState.rivalDirectoryFilter || { pref: 'all', grade: 'all', sort: 'power', query: '' };
+        const expandedId = ClubState.rivalDirectoryExpandedSchoolId || null;
+
+        // プレイヤーの学校（自校）を名鑑用フォーマットで構築
+        const getBestRankFromStats = (st) => {
+            if (!st) return null;
+            if (st.win > 0) return 'win';
+            if (st.runnerUp > 0) return 'runnerUp';
+            if (st.best4 > 0) return 'best4';
+            if (st.best8 > 0) return 'best8';
+            if (st.total > 0) return 'participated';
+            return null;
+        };
+        const myStats = ClubState.stats || {};
+        const mySchoolEntry = {
+            id: 'my_school',
+            schoolName: ClubState.schoolName || '青雲高校',
+            pref: ClubState.prefecture || '東京都',
+            isLocal: true,
+            isMyClub: true,
+            achievements: {
+                districtWins: (myStats.district && myStats.district.win) || 0,
+                nationalWins: (myStats.national && myStats.national.win) || 0,
+                ihNationalWins: (myStats.interhighNational && myStats.interhighNational.win) || 0,
+                bestNationalTeamRank: getBestRankFromStats(myStats.national),
+                bestIhNationalRank: getBestRankFromStats(myStats.interhighNational),
+            },
+            members: (ClubState.members || []).map((m) => ({
+                ...m,
+                schoolId: 'my_school',
+                schoolName: ClubState.schoolName || '青雲高校',
+                pref: ClubState.prefecture || '東京都',
+                isMyClub: true,
+            })),
+        };
+
+        const localSchools = [mySchoolEntry, ...(ClubState.rivalSchools || []).filter((s) => s.isLocal)];
+        const natSchools = [mySchoolEntry, ...(ClubState.rivalSchools || []).filter((s) => !s.isLocal)];
+
+        const renderMemberRowHtml = (m, idx = null, showSchool = false) => {
+            if (!m.isMyClub) {
+                ensureRivalMemberFace(m);
+            }
+            const power = Math.round(getMemberCombatPower(m));
+            const stanceText = m.favStance === 'jodan' ? '上段' : (m.favStance === 'waki' ? '下段' : '中段');
+            const techData = getSpecialTechniqueData(m.specialTechnique);
+            const techName = techData ? techData.name : '基本面';
+            const highlightsHtml = (Array.isArray(m.careerHighlights) && m.careerHighlights.length > 0)
+                ? `<div class="rd-highlights">${m.careerHighlights.slice(0, 2).map((h) => `<span class="rd-hl-badge">🏅 ${escapeHtml(h)}</span>`).join('')}</div>`
+                : '';
+            const myClubMemberBadge = m.isPlayer
+                ? '<span class="rd-my-badge captain">👑 主将</span>'
+                : (m.isMyClub ? '<span class="rd-my-badge">⭐ 自校</span>' : '');
+
+            return `
+                <div class="rd-member-row ${m.isMyClub ? 'is-my-club' : ''}" onclick="window.KendoClub.showMemberHandbook('${escapeHtml(m.id)}')" title="クリックで生徒手帳（詳細カルテ）を開く">
+                    ${idx !== null ? `<div class="rd-rank-num ${idx < 3 ? 'top3' : ''}">${idx + 1}</div>` : ''}
+                    <div class="rd-member-avatar">
+                        <div class="student-photo-frame">
+                            ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(m, 40, 53, { withFrame: true, schoolName: m.schoolName || '' }) : ''}
+                        </div>
+                    </div>
+                    <div class="rd-member-info">
+                        <div class="rd-member-top">
+                            <strong class="rd-member-name">${escapeHtml(m.name)}</strong>
+                            ${myClubMemberBadge}
+                            <span class="rd-grade-pill g${m.grade}">${m.grade}年</span>
+                            <span class="rd-arch-pill">${escapeHtml(m.isClubDual ? `${m.originalClub || '他部'}助っ人` : (m.archetypeName || '剣士'))}</span>
+                            ${showSchool ? `<span class="rd-school-pill">${escapeHtml(m.schoolName)} (${escapeHtml(m.pref)})</span>` : ''}
+                        </div>
+                        <div class="rd-member-meta">
+                            <span>構え: ${stanceText}</span>
+                            <span>体力: ${m.maxHealth}</span>
+                            <span>秘技: ${escapeHtml(techName)}</span>
+                        </div>
+                        ${highlightsHtml}
+                    </div>
+                    <div class="rd-member-power">
+                        <span class="rd-power-lbl">戦力</span>
+                        <strong class="rd-power-val ${power >= 360 ? 'elite' : ''}">${power}</strong>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderSchoolCardHtml = (sc, defaultExpanded = false) => {
+            const members = [...(sc.members || [])].sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+            const ace = members[0];
+            const teamPower = Math.round(getRivalSchoolTeamPower(sc, false));
+            const underPower = Math.round(getRivalSchoolTeamPower(sc, true));
+            const isExpanded = defaultExpanded || (expandedId === sc.id);
+            const ach = sc.achievements || {};
+            const natTeamRank = ach.bestNationalTeamRank || (ach.nationalWins > 0 ? 'win' : null);
+            const ihNatRank = ach.bestIhNationalRank || (ach.ihNationalWins > 0 ? 'win' : null);
+            const trophyBadges = [
+                sc.isMyClub ? '<span class="rd-my-badge">⭐ 自校</span>' : '',
+                renderNationalBestRankBadgeHtml(natTeamRank, ach.nationalWins || 0, '全国選抜', false),
+                renderNationalBestRankBadgeHtml(ihNatRank, ach.ihNationalWins || 0, 'IH全国', true),
+                ach.districtWins ? `<span class="rd-trophy-badge">🥇 地区V${ach.districtWins}</span>` : '',
+            ].filter(Boolean).join('');
+
+            return `
+                <div class="rd-school-card ${sc.isMyClub ? 'is-my-club' : ''} ${isExpanded ? 'is-expanded' : ''}">
+                    <div class="rd-school-header" onclick="window.KendoClub.toggleRivalSchoolExpand('${escapeHtml(sc.id)}')">
+                        <div class="rd-school-title-col">
+                            <div class="rd-school-name-row">
+                                <span class="rd-pref-tag">${escapeHtml(sc.pref)}</span>
+                                <strong class="rd-school-name">${escapeHtml(sc.schoolName)}</strong>
+                                ${trophyBadges}
+                            </div>
+                            <div class="rd-school-sub">
+                                在籍 ${members.length}名（3年:${members.filter(m => m.grade === 3).length} / 2年:${members.filter(m => m.grade === 2).length} / 1年:${members.filter(m => m.grade === 1).length}）
+                                ${ace ? `｜ エース: <strong>${escapeHtml(ace.name)}</strong> (${ace.grade}年・戦力${Math.round(getMemberCombatPower(ace))})` : ''}
+                            </div>
+                        </div>
+                        <div class="rd-school-power-col">
+                            <div class="rd-team-power-box" title="上位5名の合計戦力（括弧内は1・2年生団体戦力）">
+                                <span class="rd-tp-lbl">チーム戦力</span>
+                                <strong class="rd-tp-val">${teamPower}</strong>
+                                <span class="rd-tp-sub">新チーム: ${underPower}</span>
+                            </div>
+                            <span class="rd-expand-arrow">${isExpanded ? '▲' : '▼'}</span>
+                        </div>
+                    </div>
+                    ${isExpanded ? `
+                        <div class="rd-school-members">
+                            ${members.map((m) => renderMemberRowHtml(m, null, false)).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        };
+
+        let bodyHtml = '';
+        if (tab === 'local') {
+            const sortedLocal = [...localSchools].sort((a, b) => getRivalSchoolTeamPower(b, false) - getRivalSchoolTeamPower(a, false));
+            bodyHtml = `
+                <div class="rd-section-note">
+                    📍 <strong>${escapeHtml(ClubState.prefecture)}</strong> の参加校（自校＋ライバル7校＝全8校）。毎年6月の県個人予選・12月の地区団体予選で激突する選手たちです。選手をクリックすると生徒手帳を確認できます。
+                </div>
+                <div class="rd-schools-list">
+                    ${sortedLocal.map((sc) => renderSchoolCardHtml(sc, false)).join('')}
+                </div>
+            `;
+        } else if (tab === 'national') {
+            const q = (filter.query || '').trim().toLowerCase();
+            let list = [...natSchools];
+            if (q) {
+                list = list.filter((sc) =>
+                    sc.schoolName.toLowerCase().includes(q) ||
+                    sc.pref.toLowerCase().includes(q) ||
+                    (sc.members || []).some((m) => (m.name || '').toLowerCase().includes(q))
+                );
+            }
+            if (filter.sort === 'pref') {
+                list.sort((a, b) => PREFECTURES.indexOf(a.pref) - PREFECTURES.indexOf(b.pref));
+            } else {
+                list.sort((a, b) => getRivalSchoolTeamPower(b, false) - getRivalSchoolTeamPower(a, false));
+            }
+
+            bodyHtml = `
+                <div class="rd-filter-bar">
+                    <input type="text" class="rd-search-input" value="${escapeHtml(filter.query || '')}" placeholder="🔍 学校名・都道府県・選手名で検索..." onchange="window.KendoClub.setRivalDirectoryFilter('query', this.value)" />
+                    <select class="rd-filter-select" onchange="window.KendoClub.setRivalDirectoryFilter('sort', this.value)">
+                        <option value="power" ${filter.sort !== 'pref' ? 'selected' : ''}>⚔️ チーム戦力順</option>
+                        <option value="pref" ${filter.sort === 'pref' ? 'selected' : ''}>🗾 都道府県順（北→南）</option>
+                    </select>
+                </div>
+                <div class="rd-section-note">
+                    🗾 全国47都道府県の代表校（自校＋他46都道府県代表校）。全校フラットな条件で毎週稽古・進級・引退を行っており、世代によって勢力図が変化します。（該当: ${list.length}校）
+                </div>
+                <div class="rd-schools-list">
+                    ${list.length > 0 ? list.map((sc) => renderSchoolCardHtml(sc, false)).join('') : '<div class="rd-empty">条件に一致する学校が見つかりませんでした。</div>'}
+                </div>
+            `;
+        } else {
+            // 全国注目選手 TOP30（自校＋全53他校）
+            const gradeFilter = filter.grade || 'all';
+            const allPlayers = [];
+            [mySchoolEntry, ...(ClubState.rivalSchools || [])].forEach((sc) => {
+                (sc.members || []).forEach((m) => {
+                    if (gradeFilter !== 'all' && String(m.grade) !== String(gradeFilter)) return;
+                    allPlayers.push(m);
+                });
+            });
+            allPlayers.sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+            const top30 = allPlayers.slice(0, 30);
+
+            bodyHtml = `
+                <div class="rd-filter-bar">
+                    <div class="rd-grade-pills">
+                        <button type="button" class="rd-pill-btn ${gradeFilter === 'all' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryFilter('grade', 'all')">全学年</button>
+                        <button type="button" class="rd-pill-btn ${gradeFilter === '3' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryFilter('grade', '3')">3年生</button>
+                        <button type="button" class="rd-pill-btn ${gradeFilter === '2' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryFilter('grade', '2')">2年生</button>
+                        <button type="button" class="rd-pill-btn ${gradeFilter === '1' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryFilter('grade', '1')">1年生</button>
+                    </div>
+                </div>
+                <div class="rd-section-note">
+                    🔥 自校を含む全国54校の在籍選手から総合戦力上位30名をピックアップ！各学年の怪物・注目選手と自校選手の全国順位をチェックできます。
+                </div>
+                <div class="rd-ranking-list">
+                    ${top30.length > 0 ? top30.map((m, idx) => renderMemberRowHtml(m, idx, true)).join('') : '<div class="rd-empty">該当する学年の在籍選手は現在いません（9月〜3月は3年生引退済み）。</div>'}
+                </div>
+            `;
+        }
+
+        container.innerHTML = `
+            <div class="club-rival-directory-view">
+                <div class="club-sub-header">
+                    <h2>📖 選手名鑑・全国注目選手一覧</h2>
+                    <button type="button" class="btn-back-dash" onclick="window.KendoClub.closeRivalDirectory()">← 道場へ戻る</button>
+                </div>
+
+                <div class="rd-tabs-bar">
+                    <button type="button" class="rd-tab-btn ${tab === 'local' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryTab('local')">
+                        📍 県内参加校 (8校)
+                    </button>
+                    <button type="button" class="rd-tab-btn ${tab === 'national' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryTab('national')">
+                        🗾 全国代表校 (47校)
+                    </button>
+                    <button type="button" class="rd-tab-btn ${tab === 'ranking' ? 'active' : ''}" onclick="window.KendoClub.setRivalDirectoryTab('ranking')">
+                        🔥 全国注目選手 TOP30
+                    </button>
+                </div>
+
+                <div class="rd-body-container">
+                    ${bodyHtml}
+                </div>
+            </div>
+        `;
+    }
+
     // 歴代戦績画面（トロフィールーム）
     function renderHistoryScreen(container) {
         const dStats = ClubState.stats.district || { win: 0, runnerUp: 0, best4: 0, best8: 0, total: 0 };
@@ -6973,7 +8304,7 @@
         let bracketHtml = '';
         if (isIndividual && match.bracket) {
             bracketHtml = renderTournamentBracketHtml(match.bracket, match.currentRoundIdx, curBout?.matchNodeRef?.matchId);
-        } else if (!isIndividual) {
+        } else if (!isIndividual && match.type !== 'practice_match') {
             const teamBracket = ensureTeamTournamentBracket(match);
             if (teamBracket) {
                 bracketHtml = renderTournamentBracketHtml(teamBracket, match.currentRoundIdx, `r${match.currentRoundIdx}_m0`);
@@ -7160,7 +8491,7 @@
                                 <span class="corner-ribbon white">白</span>
                                 <div class="indiv-fighter-horizontal">
                                     <div class="indiv-fighter-photo-wrap">
-                                        <div class="student-photo-frame" title="${escapeHtml(curBout.enemyMember.name)}の生徒手帳写真">
+                                        <div class="student-photo-frame" onclick="if (window.KendoClub && window.KendoClub.showMemberHandbook) window.KendoClub.showMemberHandbook('${escapeHtml(curBout.enemyMember.rivalMemberId || curBout.enemyMember.id || '')}');" title="${escapeHtml(curBout.enemyMember.fullName || curBout.enemyMember.name)}の生徒手帳を見る" style="cursor: pointer;">
                                             ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(curBout.enemyMember, 68, 90, { withFrame: true, schoolName: curBout.enemyMember.schoolName || '' }) : ''}
                                         </div>
                                     </div>
@@ -7233,7 +8564,7 @@
                                 <span class="col-fighter-hp-fatigue">体力 ${enemyEffHp}/${enemyBaseHp} <span class="fatigue-inline ${enemyFatigue >= 60 ? 'high' : (Math.round(enemyFatigue) === 0 ? 'zero' : '')}">(疲労${Math.round(enemyFatigue)}%)</span></span>
                             </div>
                             <span class="match-row-photo">
-                                <span class="student-photo-frame">
+                                <span class="student-photo-frame" onclick="if (window.KendoClub && window.KendoClub.showMemberHandbook) window.KendoClub.showMemberHandbook('${escapeHtml(bout.enemyMember.rivalMemberId || bout.enemyMember.id || '')}');" title="${escapeHtml(bout.enemyMember.fullName || bout.enemyMember.name)}の生徒手帳を見る" style="cursor: pointer;">
                                     ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(bout.enemyMember, 28, 37, { withFrame: false }) : ''}
                                 </span>
                             </span>
@@ -7303,6 +8634,17 @@
                 </div>
             </div>
         `;
+
+        // 立ち合い実況ログを最新（末尾）へ自動スクロール
+        const commentaryEl = container.querySelector('.commentary-scroll');
+        if (commentaryEl) {
+            commentaryEl.scrollTop = commentaryEl.scrollHeight;
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => {
+                    if (commentaryEl) commentaryEl.scrollTop = commentaryEl.scrollHeight;
+                });
+            }
+        }
     }
 
     // 試合結果発表画面
@@ -7387,6 +8729,22 @@
                     </button>
                 `;
             }
+        } else if (match.type === 'practice_match') {
+            // 合同練習試合（5人制団体戦）の結果処理
+            const scoreStr = `${boutsData.myWins || 0}勝 ${boutsData.enemyWins || 0}敗${boutsData.draws ? ` ${boutsData.draws}分` : ''}`;
+            const oppLabel = `${boutsData.pref ? `${boutsData.pref}代表・` : ''}${boutsData.schoolName || '隣県の強豪校'}`;
+            if (isWin) {
+                titleText = `🎉 合同練習試合 勝利！！（${scoreStr}）`;
+                descText = `隣県の強豪【${oppLabel}】との5人制団体戦で見事勝利を収めました！<br>✨ 報酬：全員の面・小手・胴・突き +1 ／ 気魄 +3（勝利ボーナス込み） ／ 調子UP！`;
+            } else {
+                titleText = `⚔️ 合同練習試合 終了（${scoreStr}）`;
+                descText = `隣県の強豪【${oppLabel}】の剣風を肌で体感し、冬の選抜予選へ向けた大きな糧を得ました！<br>✨ 報酬：全員の面・小手・胴・突き +1 ／ 気魄 +2！`;
+            }
+            nextBtnHtml = `
+                <button type="button" class="btn-res-next" onclick="window.KendoClub.finishPracticeMatch()">
+                    🥋 練習試合を終えて道場へ戻る（効果を反映）
+                </button>
+            `;
         } else {
             // 団体戦の結果処理
             if (isWin) {
@@ -8795,9 +10153,18 @@
                         </div>
 
                         <div class="ceremony-actions event-actions">
-                            <button type="button" class="btn-ceremony-launch pulse-gold btn-event-complete" onclick="window.KendoClub.completeEvent();">
-                                🥋 稽古へ戻る（効果を反映）
-                            </button>
+                            ${(data.id === 'autumn_practice_match' && (ClubState.members || []).length >= 5) ? `
+                                <button type="button" class="btn-ceremony-launch pulse-gold btn-event-complete" onclick="window.KendoClub.startPracticeMatchFromEvent();">
+                                    ⚔️ 合同練習試合（団体戦）へ出陣する！
+                                </button>
+                                <button type="button" class="btn-event-skip" onclick="window.KendoClub.completeEvent();" title="試合を行わず合同稽古の効果のみ受け取って道場へ戻ります">
+                                    ⏭️ 試合をスキップ（稽古効果のみ）
+                                </button>
+                            ` : `
+                                <button type="button" class="btn-ceremony-launch pulse-gold btn-event-complete" onclick="window.KendoClub.completeEvent();">
+                                    🥋 稽古へ戻る（効果を反映）
+                                </button>
+                            `}
                         </div>
                     </div>
                 </div>
@@ -10273,12 +11640,26 @@
         },
 
         showMemberHandbook: function (id) {
+            if (!id) return;
             let member = (ClubState.members || []).find((m) => m.id === id);
             if (!member && ClubState.lastRetiredSeniors && Array.isArray(ClubState.lastRetiredSeniors.members)) {
                 member = ClubState.lastRetiredSeniors.members.find((m) => m.id === id);
             }
             if (!member && ClubState.retireCeremonyData && Array.isArray(ClubState.retireCeremonyData.retiredMembers)) {
                 member = ClubState.retireCeremonyData.retiredMembers.find((m) => m.id === id);
+            }
+            if (!member) {
+                member = findRivalMemberById(id);
+                if (member) ensureRivalMemberFace(member);
+            }
+            if (!member && ClubState.currentMatchData && ClubState.currentMatchData.activeBouts && Array.isArray(ClubState.currentMatchData.activeBouts.bouts)) {
+                const bout = ClubState.currentMatchData.activeBouts.bouts.find((b) =>
+                    b.enemyMember && (b.enemyMember.id === id || b.enemyMember.rivalMemberId === id)
+                );
+                if (bout && bout.enemyMember) {
+                    member = bout.enemyMember;
+                    ensureRivalMemberFace(member);
+                }
             }
             if (member && window.FaceGenerator && typeof window.FaceGenerator.showHandbookModal === 'function') {
                 window.FaceGenerator.showHandbookModal(member);
@@ -10353,6 +11734,7 @@
             const initTeam = createInitialTeam(sName, pref, cName);
             ClubState.members = initTeam.members;
             ClubState.order = initTeam.order;
+            ClubState.rivalSchools = initializeRivalSchools(pref, sName, 4, 1);
             ClubState.activityLog = [`${ClubState.schoolName}剣道部（${ClubState.prefecture}）再建！1年生主将【${cName}】が埃をかぶった道場を復活させ、全国制覇への第一歩を踏み出しました！`];
             if (ClubState.captainAutoUnlocked) {
                 ClubState.activityLog.unshift('🏆【周回特典】歴代制覇の栄誉により、主将の試合自動化（オート観戦・即時判定）が最初から解放されています！');
@@ -10781,6 +12163,35 @@
 
         closeHistoryScreen: function () {
             ClubState.viewPhase = 'dashboard';
+            renderClubUI();
+        },
+
+        openRivalDirectory: function () {
+            ensureRivalSchoolsInitialized();
+            ClubState.viewPhase = 'rival_directory';
+            renderClubUI();
+        },
+
+        closeRivalDirectory: function () {
+            ClubState.viewPhase = 'dashboard';
+            renderClubUI();
+        },
+
+        setRivalDirectoryTab: function (tab) {
+            ClubState.rivalDirectoryTab = tab || 'local';
+            renderClubUI();
+        },
+
+        setRivalDirectoryFilter: function (key, value) {
+            if (!ClubState.rivalDirectoryFilter) {
+                ClubState.rivalDirectoryFilter = { pref: 'all', grade: 'all', sort: 'power', query: '' };
+            }
+            ClubState.rivalDirectoryFilter[key] = value;
+            renderClubUI();
+        },
+
+        toggleRivalSchoolExpand: function (schoolId) {
+            ClubState.rivalDirectoryExpandedSchoolId = (ClubState.rivalDirectoryExpandedSchoolId === schoolId) ? null : schoolId;
             renderClubUI();
         },
 
@@ -11361,6 +12772,9 @@
             if (match.bracket) {
                 match.bracket.currentRoundIdx = match.currentRoundIdx;
             }
+            if (!match.isIndividual) {
+                ensureTeamTournamentBracket(match);
+            }
             setupCurrentBouts();
             ClubState.viewPhase = 'match_sim';
             saveClubData();
@@ -11370,6 +12784,9 @@
         finishTournament: function (rank) {
             const match = ClubState.currentMatchData;
             if (!match) return;
+
+            // 大会上位に進出した他校選手・学校の戦歴を記録
+            recordTournamentRivalHighlights(match);
 
             const isWin = rank === 'win';
             const rankLabel = isWin ? '優勝' : rank;
@@ -11658,6 +13075,15 @@
             completeClubEvent();
         },
 
+        startPracticeMatchFromEvent: function () {
+            const oppSchoolId = ClubState.currentEventData ? ClubState.currentEventData.practiceOpponentSchoolId : null;
+            triggerPracticeMatch(oppSchoolId);
+        },
+
+        finishPracticeMatch: function () {
+            finishPracticeMatch();
+        },
+
         showEventArtModal: function (imgSrc, title) {
             const existing = document.getElementById('event-art-modal-overlay');
             if (existing) existing.remove();
@@ -11784,6 +13210,17 @@
             document.querySelectorAll('.match-sim-mobile-tabs .club-mobile-tab').forEach((btn) => {
                 btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
             });
+            if (tab === 'log') {
+                const commentaryEl = document.querySelector('.commentary-scroll');
+                if (commentaryEl) {
+                    commentaryEl.scrollTop = commentaryEl.scrollHeight;
+                    if (typeof requestAnimationFrame === 'function') {
+                        requestAnimationFrame(() => {
+                            if (commentaryEl) commentaryEl.scrollTop = commentaryEl.scrollHeight;
+                        });
+                    }
+                }
+            }
         },
 
         // 🔍 トーナメント表を全画面モーダルで拡大表示

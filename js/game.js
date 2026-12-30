@@ -9463,6 +9463,8 @@ function playRound(playerAction) {
     let hittingAction = null;
     let hittingFighter = 'player';
     const isBothDefend = (playerAction === '防御' && enemyAction === '防御');
+    const isPlayerDefendVsSkip = (playerAction === '防御' && enemyAction === 'スキップ');
+    const isEnemyDefendVsSkip = (enemyAction === '防御' && playerAction === 'スキップ');
 
     if (playerOutcome === 'mutual_hit' || enemyOutcome === 'mutual_hit') {
         // 💥 相討ち時は双方が被弾（攻撃された側）となるため両者完全無言
@@ -9489,6 +9491,10 @@ function playRound(playerAction) {
             });
         } else if (isBothDefend) {
             playKiaiVoice('防御', { isPlayer: true, fighterId: 'player', intensity: 1.0 });
+            playKiaiVoice('防御', { isPlayer: false, fighterId: enemyData.id, intensity: 1.0 });
+        } else if (isPlayerDefendVsSkip) {
+            playKiaiVoice('防御', { isPlayer: true, fighterId: 'player', intensity: 1.0 });
+        } else if (isEnemyDefendVsSkip) {
             playKiaiVoice('防御', { isPlayer: false, fighterId: enemyData.id, intensity: 1.0 });
         }
         // ※ 防御成功時（相手の打突ブロック時）は発声せず、受け止めSEのみ鳴らす

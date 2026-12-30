@@ -797,12 +797,14 @@
                 });
             }
 
-            const schoolName = (window.ClubState && window.ClubState.schoolName) || '青雲高等学校';
-            const prefecture = (window.ClubState && window.ClubState.prefecture) || '東京都';
+            const schoolName = member.schoolName || (window.ClubState && window.ClubState.schoolName) || '青雲高等学校';
+            const prefecture = member.pref || (window.ClubState && window.ClubState.prefecture) || '東京都';
             const currentYear = new Date().getFullYear();
             const yearStr = `${currentYear}年度`;
 
-            const photoSvg = this.renderSvg(member.face, 110, 146, { withFrame: true, stampText: '青雲証' });
+            const stampPrefix = String(schoolName).replace(/高等学校|高校|学園/g, '').slice(0, 2) || '剣道';
+            const photoSvg = this.renderSvg(member.face, 110, 146, { withFrame: true, stampText: `${stampPrefix}証` });
+            const displayName = member.fullName || member.name || '名無しの剣士';
 
             const stanceLabel = member.favStance === 'jodan' ? '上段の構え' : (member.favStance === 'waki' ? '下段の構え' : '中段の構え');
             const combatPower = Math.round(
@@ -890,7 +892,7 @@
                                     </div>
                                     <div class="hb-field-row">
                                         <span class="hb-field-lbl">氏　名</span>
-                                        <span class="hb-field-val hb-name">${member.name}</span>
+                                        <span class="hb-field-val hb-name">${displayName}</span>
                                     </div>
                                     <div class="hb-field-row">
                                         <span class="hb-field-lbl">役　職</span>
@@ -993,8 +995,13 @@
                             </div>
 
                             <div class="hb-desc-box">
-                                <span class="hb-desc-title">顧問・主将評言:</span>
-                                <p class="hb-desc-text">${member.desc || '真面目に稽古へ励み、チームの勝利に貢献している。'}</p>
+                                <span class="hb-desc-title">${member.schoolId ? '選手紹介・主な戦歴:' : '顧問・主将評言:'}</span>
+                                <p class="hb-desc-text">${member.desc || member.shortDesc || (member.archetypeName ? `${member.grade || 1}年生剣士【${member.archetypeName}】。日々の稽古で技を磨く。` : '真面目に稽古へ励み、チームの勝利に貢献している。')}</p>
+                                ${Array.isArray(member.careerHighlights) && member.careerHighlights.length > 0 ? `
+                                    <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px;">
+                                        ${member.careerHighlights.map((h) => `<span style="font-size: 0.72rem; background: rgba(234, 179, 8, 0.18); color: #b45309; border: 1px solid rgba(217, 119, 6, 0.45); border-radius: 4px; padding: 1px 6px; font-weight: 700;">🏅 ${h}</span>`).join('')}
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                     </div>
