@@ -2158,7 +2158,7 @@
 
     // ───────────────────────────────────────────
     // 部員能力レーダーチャート (SVG) 生成関数
-    // 最大目盛り＝50、50を超える値も外側に突破して表現
+    // 最大目盛り＝99（50の位置にも基準目盛りを表示し、目盛りを超えない範囲で表現）
     // ───────────────────────────────────────────
     function generateRadarChartSvg(m, width = 220, height = 200) {
         if (!m) return '';
@@ -2166,29 +2166,31 @@
         const cx = width / 2;
         const cy = height / 2;
         const scale = Math.min(width / 220, height / 200);
-        // 基準最大目盛り（50）の半径（文字拡大分のクリアランスを確保）
-        const r = Math.round(48 * scale);
+        // 最大目盛り（99）の半径（目盛り外にはみ出さないため視認性良く確保）
+        const r = Math.round(62 * scale);
 
         const skills = m.skills || { men: 8, kote: 8, do: 8, tsuki: 6 };
+        const statMaxScale = (typeof STAT_HARD_MAX === 'number' && STAT_HARD_MAX > 0) ? STAT_HARD_MAX : 99;
 
-        // 8軸パラメーター定義（体力は最大目盛り=8、他は最大目盛り=50）
+        // 8軸パラメーター定義（体力は最大目盛り=8、他は最大目盛り=99）
         const axes = [
             { key: 'hp', label: '体', fullLabel: '体力', val: m.maxHealth, maxScale: HEALTH_HARD_MAX },
-            { key: 'str', label: '腕', fullLabel: '腕力', val: m.str, maxScale: 50 },
-            { key: 'agi', label: '敏', fullLabel: '敏捷', val: m.agi, maxScale: 50 },
-            { key: 'spi', label: '気', fullLabel: '気魄', val: m.spi, maxScale: 50 },
-            { key: 'tsuki', label: '突', fullLabel: '突き', val: skills.tsuki, maxScale: 50 },
-            { key: 'do', label: '胴', fullLabel: '胴', val: skills.do, maxScale: 50 },
-            { key: 'kote', label: '小', fullLabel: '小手', val: skills.kote, maxScale: 50 },
-            { key: 'men', label: '面', fullLabel: '面', val: skills.men, maxScale: 50 },
+            { key: 'str', label: '腕', fullLabel: '腕力', val: m.str, maxScale: statMaxScale },
+            { key: 'agi', label: '敏', fullLabel: '敏捷', val: m.agi, maxScale: statMaxScale },
+            { key: 'spi', label: '気', fullLabel: '気魄', val: m.spi, maxScale: statMaxScale },
+            { key: 'tsuki', label: '突', fullLabel: '突き', val: skills.tsuki, maxScale: statMaxScale },
+            { key: 'do', label: '胴', fullLabel: '胴', val: skills.do, maxScale: statMaxScale },
+            { key: 'kote', label: '小', fullLabel: '小手', val: skills.kote, maxScale: statMaxScale },
+            { key: 'men', label: '面', fullLabel: '面', val: skills.men, maxScale: statMaxScale },
         ];
         const count = axes.length;
 
-        // グリッド線（目盛り: 15, 30, 50[最大基準目盛り]）
+        // グリッド線（目盛り: 25, 50[中間基準目盛り], 75, 99[最大目盛り]）
         const gridTicks = [
-            { val: 15, ratio: 15 / 50, stroke: 'rgba(148, 163, 184, 0.16)', strokeWidth: Math.max(0.8, 1 * scale) },
-            { val: 30, ratio: 30 / 50, stroke: 'rgba(148, 163, 184, 0.22)', strokeWidth: Math.max(0.8, 1 * scale) },
-            { val: 50, ratio: 1.0, stroke: isPlayer ? 'rgba(245, 158, 11, 0.65)' : 'rgba(56, 189, 248, 0.65)', strokeWidth: Math.max(1.1, 1.6 * scale) },
+            { val: 25, ratio: 25 / statMaxScale, stroke: 'rgba(148, 163, 184, 0.16)', strokeWidth: Math.max(0.8, 1 * scale), dash: '' },
+            { val: 50, ratio: 50 / statMaxScale, stroke: isPlayer ? 'rgba(250, 204, 21, 0.55)' : 'rgba(125, 211, 252, 0.55)', strokeWidth: Math.max(1.0, 1.4 * scale), dash: '3 2' },
+            { val: 75, ratio: 75 / statMaxScale, stroke: 'rgba(148, 163, 184, 0.22)', strokeWidth: Math.max(0.8, 1 * scale), dash: '' },
+            { val: statMaxScale, ratio: 1.0, stroke: isPlayer ? 'rgba(245, 158, 11, 0.72)' : 'rgba(56, 189, 248, 0.72)', strokeWidth: Math.max(1.1, 1.6 * scale), dash: '' },
         ];
 
         let gridSvg = '';
@@ -2200,21 +2202,23 @@
                 const y = cy + Math.sin(angle) * r * tick.ratio;
                 points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
             }
-            gridSvg += `<polygon points="${points.join(' ')}" fill="none" stroke="${tick.stroke}" stroke-width="${tick.strokeWidth}" />\n`;
+            const dashAttr = tick.dash ? ` stroke-dasharray="${tick.dash}"` : '';
+            gridSvg += `<polygon points="${points.join(' ')}" fill="none" stroke="${tick.stroke}" stroke-width="${tick.strokeWidth}"${dashAttr} />\n`;
         });
 
-        // 基準最大目盛り「50」のガイド数値表示（右上軸付近）
+        // 目盛り「50」および最大目盛り「99」のガイド数値表示（右上軸付近）
         const guideAngle = -Math.PI / 2 + (1 * 2 * Math.PI) / count;
-        const guideX = cx + Math.cos(guideAngle) * (r * 1.0) + (4 * scale);
-        const guideY = cy + Math.sin(guideAngle) * (r * 1.0) - (3 * scale);
-        const guideFontSize = Math.max(8.5, Math.round((8 + 2.5 * scale) * 10) / 10).toFixed(1);
-        gridSvg += `<text x="${guideX.toFixed(1)}" y="${guideY.toFixed(1)}" font-size="${guideFontSize}" font-weight="900" fill="rgba(148, 163, 184, 0.65)" text-anchor="start">50</text>\n`;
+        const guideFontSize = Math.max(8, Math.round((7.5 + 2.5 * scale) * 10) / 10).toFixed(1);
+        const guide50X = cx + Math.cos(guideAngle) * (r * (50 / statMaxScale)) + (3 * scale);
+        const guide50Y = cy + Math.sin(guideAngle) * (r * (50 / statMaxScale)) - (2 * scale);
+        gridSvg += `<text x="${guide50X.toFixed(1)}" y="${guide50Y.toFixed(1)}" font-size="${guideFontSize}" font-weight="900" fill="${isPlayer ? 'rgba(253, 224, 71, 0.85)' : 'rgba(125, 211, 252, 0.85)'}" text-anchor="start">50</text>\n`;
 
-        // 軸線（50超えのデータがある場合、軸線も少し外側まで伸ばす）
-        const otherAxes = axes.filter((a) => a.key !== 'hp');
-        const maxVal = Math.max(...otherAxes.map((a) => a.val));
-        const maxRatio = Math.max(1.0, maxVal / 50);
-        const axisExtent = r * Math.max(1.12, maxRatio + 0.08);
+        const guideMaxX = cx + Math.cos(guideAngle) * r + (3 * scale);
+        const guideMaxY = cy + Math.sin(guideAngle) * r - (2 * scale);
+        gridSvg += `<text x="${guideMaxX.toFixed(1)}" y="${guideMaxY.toFixed(1)}" font-size="${guideFontSize}" font-weight="900" fill="rgba(148, 163, 184, 0.72)" text-anchor="start">${statMaxScale}</text>\n`;
+
+        // 軸線（最大目盛り99の外周までピッタリ描画）
+        const axisExtent = r;
 
         let axesSvg = '';
         for (let i = 0; i < count; i++) {
@@ -2224,15 +2228,15 @@
             axesSvg += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148, 163, 184, 0.22)" stroke-width="${Math.max(0.8, 1.2 * scale).toFixed(1)}" />\n`;
         }
 
-        // データポリゴン
+        // データポリゴン（最大目盛り99を超えないようクランプ）
         const dataPoints = [];
         let hasOverLimit = false;
 
         axes.forEach((axis, i) => {
             const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
-            // 体力は8基準、他は50基準
-            const maxScale = axis.maxScale || 50;
-            const ratio = Math.max(0.08, axis.val / maxScale);
+            // 体力は8基準、他は99基準（最大1.0でクランプし目盛りを超えない）
+            const maxScale = axis.maxScale || statMaxScale;
+            const ratio = Math.min(1.0, Math.max(0.08, axis.val / maxScale));
             const isOver = axis.key !== 'hp' && axis.val > 50;
             if (isOver) hasOverLimit = true;
 
@@ -2252,23 +2256,23 @@
         let dotsSvg = '';
         dataPoints.forEach((p) => {
             if (p.isOver) {
-                // 50超えの限界突破ドット（外輪オーラ付き）
-                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(6 * scale).toFixed(1)}" fill="none" stroke="${isPlayer ? '#fde047' : '#38bdf8'}" stroke-width="1.5" stroke-dasharray="2 2" />\n`;
-                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(3.5 * scale).toFixed(1)}" fill="${isPlayer ? '#fde047' : '#ffffff'}" />\n`;
+                // 50超えの強豪ドット（外輪オーラ付き）
+                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(5.5 * scale).toFixed(1)}" fill="none" stroke="${isPlayer ? '#fde047' : '#38bdf8'}" stroke-width="1.5" stroke-dasharray="2 2" />\n`;
+                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(3.2 * scale).toFixed(1)}" fill="${isPlayer ? '#fde047' : '#ffffff'}" />\n`;
             } else {
-                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(2.8 * scale).toFixed(1)}" fill="${isPlayer ? '#fde047' : '#7dd3fc'}" />\n`;
+                dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(2.6 * scale).toFixed(1)}" fill="${isPlayer ? '#fde047' : '#7dd3fc'}" />\n`;
             }
         });
 
-        // ラベル（項目名＋数値）- 50超え時は頂点位置に合わせて外側へ動的逃げ
+        // ラベル（項目名＋数値）- 最大目盛り外周のすぐ外側に安定配置
         let labelsSvg = '';
-        const mainFontSize = Math.max(13.5, Math.round((14 + 4 * scale) * 10) / 10).toFixed(1);
-        const valFontSize = Math.max(12.5, Math.round((13 + 3 * scale) * 10) / 10).toFixed(1);
+        const mainFontSize = Math.max(13, Math.round((13.5 + 4 * scale) * 10) / 10).toFixed(1);
+        const valFontSize = Math.max(12, Math.round((12.5 + 3 * scale) * 10) / 10).toFixed(1);
 
         axes.forEach((axis, i) => {
             const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
             const pt = dataPoints[i];
-            const currentDist = Math.max(r + (22 * scale), (r * pt.ratio) + (16 * scale));
+            const currentDist = r + (14 * scale);
 
             let lx = cx + Math.cos(angle) * currentDist;
             let ly = cy + Math.sin(angle) * currentDist;
@@ -2316,20 +2320,44 @@
 
             const labelColor = isPlayer ? '#fef08a' : '#cbd5e1';
             let valColor = isPlayer ? '#fde047' : '#38bdf8';
-            let valSuffix = '';
+            let showFlame = false;
             if (axis.key === 'hp') {
                 if (axis.val >= HEALTH_HARD_MAX) {
                     valColor = '#4ade80';
                 }
             } else if (axis.val >= STAT_HARD_MAX) {
-                valColor = '#ff2222';
-                valSuffix = '🔥';
+                valColor = '#fef08a';
+                showFlame = true;
             } else if (pt.isOver) {
-                valColor = '#ff4d4f'; // 50超えはクリムゾン炎カラーで強調
-                valSuffix = '🔥';
+                valColor = '#ffedd5'; // 炎に重ねてもクッキリ読める高コントラスト暖色
+                showFlame = true;
             }
 
-            labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="${mainFontSize}" font-weight="800" fill="${labelColor}">${axis.label}<tspan font-size="${valFontSize}" font-weight="900" fill="${valColor}">${axis.val}${valSuffix}</tspan></text>\n`;
+            if (showFlame) {
+                const mFs = parseFloat(mainFontSize);
+                const vFs = parseFloat(valFontSize);
+                const numW = String(axis.val).length * vFs * 0.58;
+                const labelW = mFs * 0.95;
+                let flameX = lx;
+                if (anchor === 'start') {
+                    flameX = lx + labelW + numW * 0.5;
+                } else if (anchor === 'end') {
+                    flameX = lx - numW * 0.5;
+                } else {
+                    flameX = lx + labelW * 0.5;
+                }
+                let flameY = ly;
+                if (baseline === 'auto') {
+                    flameY = ly - mFs * 0.42;
+                } else if (baseline === 'hanging') {
+                    flameY = ly + mFs * 0.48;
+                }
+                const flameSize = (vFs * 1.35).toFixed(1);
+                labelsSvg += `<text x="${flameX.toFixed(1)}" y="${flameY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${flameSize}" opacity="0.78" pointer-events="none">🔥</text>\n`;
+            }
+
+            const numStrokeAttr = showFlame ? ' stroke="rgba(127, 29, 29, 0.92)" stroke-width="2.4" paint-order="stroke"' : '';
+            labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="${mainFontSize}" font-weight="800" fill="${labelColor}">${axis.label}<tspan font-size="${valFontSize}" font-weight="900" fill="${valColor}"${numStrokeAttr}>${axis.val}</tspan></text>\n`;
         });
 
         return `
@@ -3073,13 +3101,98 @@
     }
 
     // ───────────────────────────────────────────
-    // 部員各自の個別設定練習を一斉適用
+    // 特訓ペア設定 ('special:<memberId>') から相手IDを取得するヘルパー
+    function getSpecialPartnerId(practiceId) {
+        if (typeof practiceId === 'string' && practiceId.startsWith('special:')) {
+            return practiceId.slice('special:'.length) || null;
+        }
+        return null;
+    }
+
+    // 引退や不整合で片方向になった特訓ペア設定を安全に修復
+    function sanitizeSpecialPracticePairs() {
+        const members = ClubState.members || [];
+        const byId = new Map(members.map((m) => [m.id, m]));
+        members.forEach((m) => {
+            const partnerId = getSpecialPartnerId(m.assignedPractice);
+            if (!partnerId) return;
+            const partner = byId.get(partnerId);
+            if (!partner || partner.id === m.id || getSpecialPartnerId(partner.assignedPractice) !== m.id) {
+                m.assignedPractice = 'suburi';
+            }
+        });
+    }
+
+    // 部員各自の個別設定練習を一斉適用（相互特訓ペアにも対応）
     // ───────────────────────────────────────────
     function applyAssignedPracticesForMembers(membersList) {
-        if (!membersList || membersList.length === 0) return { hadExhaustedMember: false };
+        if (!membersList || membersList.length === 0) return { hadExhaustedMember: false, specialPairLogs: [] };
         let hadExhaustedMember = false;
+        const specialPairLogs = [];
+        const memberMap = new Map(membersList.map((m) => [m.id, m]));
+        const processedIds = new Set();
+
+        // 1. 有効な相互特訓ペア (A <-> B) を一斉に実行
+        membersList.forEach((mA) => {
+            if (processedIds.has(mA.id)) return;
+            const partnerId = getSpecialPartnerId(mA.assignedPractice);
+            if (!partnerId) return;
+            const mB = memberMap.get(partnerId);
+            if (!mB || mB.id === mA.id || processedIds.has(mB.id)) return;
+            if (getSpecialPartnerId(mB.assignedPractice) !== mA.id) return;
+
+            processedIds.add(mA.id);
+            processedIds.add(mB.id);
+
+            if ((mA.fatigue || 0) >= 100 || (mB.fatigue || 0) >= 100) {
+                hadExhaustedMember = true;
+            }
+
+            const aPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(mA) : 100;
+            const bPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(mB) : 100;
+            const aFinal = aPower * Math.max(0.6, 1.0 - (((mA.fatigue || 0) / 100) * 0.35));
+            const bFinal = bPower * Math.max(0.6, 1.0 - (((mB.fatigue || 0) / 100) * 0.35));
+            const aWinRate = Math.min(0.92, Math.max(0.12, aFinal / Math.max(1, aFinal + bFinal)));
+            const roll = Math.random();
+            const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+            const aPool = ['面', '面', '小手', '胴'];
+            if ((mA.skills?.tsuki || 0) >= 12) aPool.push('突き');
+            const bPool = ['面', '小手', '小手', '胴'];
+            if ((mB.skills?.tsuki || 0) >= 12) bPool.push('突き');
+
+            const isAWin = roll < aWinRate;
+            const isBWin = !isAWin && roll > aWinRate + 0.15;
+            const winningMove = isAWin ? pick(aPool) : (isBWin ? pick(bPool) : '面');
+
+            const aGrowth = applyBoutGrowth(mA, {
+                hits: isAWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
+                blocks: Math.random() < 0.6 ? 2 : 1,
+                rounds: 4,
+                winningMove: isAWin ? winningMove : null,
+                pushWins: Math.random() < 0.5 ? 1 : 0,
+            });
+            const bGrowth = applyBoutGrowth(mB, {
+                hits: isBWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
+                blocks: Math.random() < 0.6 ? 2 : 1,
+                rounds: 4,
+                winningMove: isBWin ? winningMove : null,
+                pushWins: 0,
+            });
+
+            const { gainsA, gainsB } = applyMutualSpecialTrainingBonus(mA, mB);
+            const fmt = (g, mut) => {
+                const base = (g && g.gainsText && g.gainsText !== '成長なし') ? [g.gainsText] : [];
+                const all = [...base, ...mut];
+                return all.length > 0 ? all.join(', ') : '維持';
+            };
+            specialPairLogs.push(`🤝【特訓:${mA.name}⚔️${mB.name}】${mA.name}(${fmt(aGrowth, gainsA)}) / ${mB.name}(${fmt(bGrowth, gainsB)})`);
+        });
+
+        // 2. 通常稽古メンバーへ各自のメニューを適用
         membersList.forEach((m) => {
-            const pId = m.assignedPractice || 'suburi';
+            if (processedIds.has(m.id)) return;
+            const rawId = m.assignedPractice || 'suburi';
+            const pId = getSpecialPartnerId(rawId) ? 'suburi' : rawId;
             const pMenu = PRACTICE_MENUS.find((p) => p.id === pId) || PRACTICE_MENUS[0];
             if ((m.fatigue || 0) >= 100 && pMenu.fatigueCost > 0) {
                 hadExhaustedMember = true;
@@ -3089,7 +3202,7 @@
             if (m.fatigue >= 80 && Math.random() < 0.6) dropCondition(m);
             else if (m.fatigue === 0 && Math.random() < 0.3) improveCondition(m);
         });
-        return { hadExhaustedMember };
+        return { hadExhaustedMember, specialPairLogs };
     }
 
     // ───────────────────────────────────────────
@@ -3159,9 +3272,10 @@
                 logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】主将が${target.name}へマンツーマン特別指導を実施！${target.name}の全能力を鍛え上げました！${dualText}${othersText}${exhaustWarn}`;
             }
         } else if (isIndividual) {
-            const { hadExhaustedMember } = applyAssignedPracticesForMembers(ClubState.members);
+            const { hadExhaustedMember, specialPairLogs } = applyAssignedPracticesForMembers(ClubState.members);
             const exhaustWarn = hadExhaustedMember ? ' ⚠️過度の疲労（100%）を抱えた部員の能力が低下しました！' : '';
-            logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】各自の個別稽古を一斉実施！それぞれの課題に取り組み心技体を鍛えました。${exhaustWarn}`;
+            const pairSummary = (specialPairLogs && specialPairLogs.length > 0) ? ` ${specialPairLogs.join(' ')}` : '';
+            logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】各自の個別稽古を一斉実施！それぞれの課題に取り組み心技体を鍛えました。${pairSummary}${exhaustWarn}`;
         } else {
             // 全体稽古メニューが選択された場合は、全員の個別稽古設定を同期した上で一斉適用
             ClubState.members.forEach((m) => {
@@ -5095,6 +5209,14 @@
         // 個別稽古一斉実行時：各部員の assignedPractice に応じたモーションを再生
         if (menuId === 'individual') {
             const pId = member.assignedPractice || 'suburi';
+            if (getSpecialPartnerId(pId)) {
+                const now = (typeof timeNow === 'number') ? timeNow : ((typeof window !== 'undefined' && window.performance && window.performance.now) ? window.performance.now() : Date.now());
+                const elapsed = Math.max(0, (now - (ClubState.practiceExecutionStartTime || now)) / 1000);
+                const attacks = ['men', 'kote', 'do', 'tsuki'];
+                const seed = (member.id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+                const atkIdx = (seed + (elapsed >= 1.5 ? 1 : 0)) % attacks.length;
+                return `attack_${attacks[atkIdx]}`;
+            }
             if (pId === 'zazen' || pId === 'rest') {
                 const now = (typeof timeNow === 'number') ? timeNow : ((typeof window !== 'undefined' && window.performance && window.performance.now) ? window.performance.now() : Date.now());
                 const elapsed = Math.max(0, (now - (ClubState.practiceExecutionStartTime || now)) / 1000);
@@ -5813,10 +5935,21 @@
             `;
         }
 
-        // 各部員の担当稽古セレクトボックスHTML生成ヘルパー
+        sanitizeSpecialPracticePairs();
+
+        // 各部員の担当稽古セレクトボックスHTML生成ヘルパー（特訓：選手名 含む）
         const renderMemberPracticeSelectorHtml = (targetMember) => {
             if (!targetMember) return '';
             const cur = targetMember.assignedPractice || 'suburi';
+            const otherMembers = (ClubState.members || []).filter((other) => other.id !== targetMember.id);
+            const specialOptionsHtml = otherMembers.length > 0 ? `
+                <optgroup label="── 🤝 相互特訓 ──">
+                    ${otherMembers.map((other) => {
+                        const val = `special:${other.id}`;
+                        return `<option value="${val}" ${cur === val ? 'selected' : ''}>🤝 特訓：${escapeHtml(other.name)}</option>`;
+                    }).join('')}
+                </optgroup>
+            ` : '';
             return `
                 <div class="member-practice-assign-row">
                     <span class="assign-label">🥋 稽古:</span>
@@ -5826,6 +5959,7 @@
                         <option value="kakari" ${cur === 'kakari' ? 'selected' : ''}>🔥 掛かり (技全般・体)</option>
                         <option value="zazen" ${cur === 'zazen' ? 'selected' : ''}>🧘 座禅 (気魄・閃き)</option>
                         <option value="rest" ${cur === 'rest' ? 'selected' : ''}>🍵 休養 (疲労回復)</option>
+                        ${specialOptionsHtml}
                     </select>
                 </div>
             `;
@@ -6006,17 +6140,30 @@
             </div>
         `;
 
-        // 特別指導対象セレクター（自分以外・前回選択者を保持）
-        const teammates = ClubState.members.filter((m) => !m.isPlayer);
+        // マンツーマン特訓ペア選択（選手A・選手Bの任意の2名・主将以外の仲間同士も可）
+        const allMembers = ClubState.members || [];
+        let partnerAId = ClubState.selectedSpecialPartnerAId;
+        if (!partnerAId || !allMembers.some((m) => m.id === partnerAId)) {
+            partnerAId = captain ? captain.id : (allMembers[0] ? allMembers[0].id : null);
+            ClubState.selectedSpecialPartnerAId = partnerAId;
+        }
         let targetId = ClubState.selectedSpecialTargetId;
-        if (!targetId || !teammates.some((m) => m.id === targetId)) {
-            targetId = teammates.length ? teammates[0].id : null;
+        if (!targetId || targetId === partnerAId || !allMembers.some((m) => m.id === targetId)) {
+            const firstOther = allMembers.find((m) => m.id !== partnerAId);
+            targetId = firstOther ? firstOther.id : null;
             ClubState.selectedSpecialTargetId = targetId;
         }
-        const teammateOptions = teammates.map((m) => {
-            const dualLabel = m.isClubDual ? ` [${m.originalClub}掛け持ち]` : '';
-            return `<option value="${m.id}" ${m.id === targetId ? 'selected' : ''}>${escapeHtml(m.name)} (${m.grade}年${dualLabel})</option>`;
+        const partnerAMember = allMembers.find((m) => m.id === partnerAId) || null;
+        const targetBMember = allMembers.find((m) => m.id === targetId) || null;
+        const pairIncludesCaptain = !!((partnerAMember && partnerAMember.isPlayer) || (targetBMember && targetBMember.isPlayer));
+
+        const buildSpecialOptions = (selectedId) => allMembers.map((m) => {
+            const roleStr = m.isPlayer ? '・主将' : (m.isClubDual ? `・${m.originalClub}` : '');
+            return `<option value="${m.id}" ${m.id === selectedId ? 'selected' : ''}>${escapeHtml(m.name)} (${m.grade}年${roleStr})</option>`;
         }).join('');
+        const partnerAOptions = buildSpecialOptions(partnerAId);
+        const partnerBOptions = buildSpecialOptions(targetId);
+        const quickPartnerCandidates = allMembers.filter((m) => m.id !== partnerAId);
 
         // 活動日誌
         const logHtml = ClubState.activityLog.slice(0, 5).map((log) => `<li>${log}</li>`).join('');
@@ -6227,25 +6374,33 @@
                         <div class="special-training-box">
                             <div class="special-header">
                                 <span class="special-icon">🤝</span>
-                                <strong>主将マンツーマン特訓</strong>
+                                <strong>マンツーマン特訓（相互鍛錬）</strong>
                                 ${isCaptainAutoUnlocked() ? '<span class="champion-badge" style="margin-left: auto; font-size: 0.68rem; padding: 1px 6px;">👑 自動化可</span>' : ''}
                             </div>
                             <div class="special-actions">
-                                <select id="selSpecialTarget" class="sel-target-member" onchange="window.KendoClub.onChangeSpecialTarget(this.value)">
-                                    ${teammateOptions || '<option value="">指導対象の部員がいません</option>'}
-                                </select>
-                                ${isCaptainAutoUnlocked() ? `
+                                <div class="special-pair-row">
+                                    <select id="selSpecialPartnerA" class="sel-target-member" onchange="window.KendoClub.onChangeSpecialPartnerA(this.value)" title="特訓する選手1を選択">
+                                        ${partnerAOptions || '<option value="">部員がいません</option>'}
+                                    </select>
+                                    <span class="special-pair-vs">⚔️</span>
+                                    <select id="selSpecialTarget" class="sel-target-member" onchange="window.KendoClub.onChangeSpecialTarget(this.value)" title="特訓する選手2を選択">
+                                        ${partnerBOptions || '<option value="">相手部員がいません</option>'}
+                                    </select>
+                                </div>
+                                ${allMembers.length < 2 ? `
+                                    <button type="button" class="btn-special-practice" disabled>部員が2名以上必要です</button>
+                                ` : (pairIncludesCaptain ? (isCaptainAutoUnlocked() ? `
                                     <div class="special-btn-group">
                                         <button type="button" 
                                                 class="btn-special-practice" 
                                                 onclick="window.KendoClub.onSpecialPractice('manual')"
-                                                title="手動操作で実戦稽古（立ち合い）を行います">
+                                                title="主将を手動操作して実戦特訓を行います">
                                             ⚔️ 立ち合う
                                         </button>
                                         <button type="button" 
                                                 class="btn-special-spectate pulse-btn" 
                                                 onclick="window.KendoClub.onSpecialPractice('spectate')"
-                                                title="主将もAIが操作し、リアルタイム試合画面で立ち合いを観戦します">
+                                                title="リアルタイム試合画面で立ち合いを観戦します">
                                             👀 観戦
                                         </button>
                                         <button type="button" 
@@ -6259,9 +6414,24 @@
                                     <button type="button" 
                                             class="btn-special-practice" 
                                             onclick="window.KendoClub.onSpecialPractice('manual')">
-                                        🥋 指名特訓開始！
+                                        🥋 立ち合って特訓！
                                     </button>
-                                `}
+                                `) : `
+                                    <div class="special-btn-group">
+                                        <button type="button" 
+                                                class="btn-special-spectate pulse-btn" 
+                                                onclick="window.KendoClub.onSpecialPractice('spectate')"
+                                                title="仲間同士の実戦特訓をリアルタイム観戦します">
+                                            👀 自動観戦
+                                        </button>
+                                        <button type="button" 
+                                                class="btn-special-instant" 
+                                                onclick="window.KendoClub.onSpecialPractice('instant')"
+                                                title="仲間同士の実戦特訓を即時判定して結果を反映します">
+                                            ⚡ 即時判定
+                                        </button>
+                                    </div>
+                                `)}
                             </div>
                         </div>
                     </div>
@@ -6277,56 +6447,67 @@
                     </div>
                 ` : `
                     <div class="quick-practice-bottom-bar">
+                        <div class="quick-bar-individual-row">
+                            <button type="button" class="btn-quick-individual pulse-gold" onclick="window.KendoClub.onSelectPractice('individual')" title="部員カードで設定した各自の担当稽古を一斉に開始します">
+                                🥋 個別稽古を一斉開始！（1週進行）
+                            </button>
+                        </div>
                         <div class="quick-bar-items">
-                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.onSelectPractice('basics')" title="足捌き・基本稽古：敏捷・小手＋">
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('basics')" title="全部員の個別稽古を【すり足】に一括設定">
                                 <span class="q-icon">🏃</span>
                                 <span class="q-text">すり足</span>
                             </button>
-                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.onSelectPractice('suburi')" title="素振り・打ち込み：腕力・面＋（小手・突き稀に＋）">
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('suburi')" title="全部員の個別稽古を【素振り】に一括設定">
                                 <span class="q-icon">⚔️</span>
                                 <span class="q-text">素振り</span>
                             </button>
-                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.onSelectPractice('kakari')" title="追い込み・掛かり稽古：技全般・体力＋">
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('kakari')" title="全部員の個別稽古を【掛かり】に一括設定">
                                 <span class="q-icon">🔥</span>
                                 <span class="q-text">掛かり</span>
                             </button>
-                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.onSelectPractice('zazen')" title="座禅・見取り稽古：気魄＋・疲労微回復">
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('zazen')" title="全部員の個別稽古を【座禅】に一括設定">
                                 <span class="q-icon">🧘</span>
                                 <span class="q-text">座禅</span>
                             </button>
-                            <button type="button" class="btn-quick-practice is-rest" onclick="window.KendoClub.onSelectPractice('rest')" title="休養・道具手入れ：疲労大幅回復">
+                            <button type="button" class="btn-quick-practice is-rest" onclick="window.KendoClub.setAllMembersPractice('rest')" title="全部員の個別稽古を【休養】に一括設定">
                                 <span class="q-icon">🍵</span>
                                 <span class="q-text">休養</span>
                             </button>
-                            <button type="button" class="btn-quick-practice is-special" onclick="window.KendoClub.toggleQuickSpecialPopup()" title="指名特訓：部員を選んで実戦立ち合い">
+                            <button type="button" class="btn-quick-practice is-special" onclick="window.KendoClub.toggleQuickSpecialPopup()" title="マンツーマン特訓：任意の2名を選んで相互鍛錬">
                                 <span class="q-icon">🤝</span>
                                 <span class="q-text">特訓</span>
                             </button>
                         </div>
 
-                        <!-- 特訓部員選択ポップアップ -->
+                        <!-- 特訓部員選択ポップアップ（任意ペア対応） -->
                         <div id="quickSpecialPopup" class="quick-special-popup" style="display: none;">
                             <div class="q-popup-header">
-                                <span class="q-popup-title">🤝 指名してマンツーマン特訓</span>
+                                <span class="q-popup-title">🤝 マンツーマン特訓（相互鍛錬）</span>
                                 <button type="button" class="btn-q-popup-close" onclick="window.KendoClub.toggleQuickSpecialPopup(false)">✕</button>
                             </div>
-                            ${isCaptainAutoUnlocked() ? `
-                                <div class="q-popup-mode-bar" id="qSpecialModeBar">
-                                    <button type="button" class="btn-q-mode-pill ${(!ClubState.quickSpecialMode || ClubState.quickSpecialMode === 'manual') ? 'active' : ''}" onclick="window.KendoClub.setQuickSpecialMode('manual')">⚔️ 立ち合う</button>
-                                    <button type="button" class="btn-q-mode-pill ${ClubState.quickSpecialMode === 'spectate' ? 'active' : ''}" onclick="window.KendoClub.setQuickSpecialMode('spectate')">👀 自動観戦</button>
-                                    <button type="button" class="btn-q-mode-pill ${ClubState.quickSpecialMode === 'instant' ? 'active' : ''}" onclick="window.KendoClub.setQuickSpecialMode('instant')">⚡ 即時判定</button>
-                                </div>
-                            ` : ''}
-                            <p class="q-popup-desc">指導を行う部員を選択してください：</p>
-                            <div class="q-popup-members-list">
-                                ${teammates.length > 0 ? teammates.map((m) => {
-                                    const dualStr = m.isClubDual ? ` [${m.originalClub}]` : '';
-                                    const curMode = ClubState.quickSpecialMode || 'manual';
-                                    const btnLabel = curMode === 'spectate' ? '観戦 👀' : curMode === 'instant' ? '即時 ⚡' : '出陣 ⚔️';
+                            <div class="q-popup-partner-row">
+                                <span class="q-partner-label">選手1:</span>
+                                <select id="selQuickSpecialPartnerA" class="sel-quick-partner" onchange="window.KendoClub.onChangeQuickSpecialPartnerA(this.value)">
+                                    ${partnerAOptions || '<option value="">部員なし</option>'}
+                                </select>
+                            </div>
+                            <div class="q-popup-mode-bar" id="qSpecialModeBar">
+                                <button type="button" class="btn-q-mode-pill ${(!ClubState.quickSpecialMode || ClubState.quickSpecialMode === 'manual') ? 'active' : ''}" data-mode="manual" onclick="window.KendoClub.setQuickSpecialMode('manual')">⚔️ 立ち合う</button>
+                                <button type="button" class="btn-q-mode-pill ${ClubState.quickSpecialMode === 'spectate' ? 'active' : ''}" data-mode="spectate" onclick="window.KendoClub.setQuickSpecialMode('spectate')">👀 自動観戦</button>
+                                <button type="button" class="btn-q-mode-pill ${ClubState.quickSpecialMode === 'instant' ? 'active' : ''}" data-mode="instant" onclick="window.KendoClub.setQuickSpecialMode('instant')">⚡ 即時判定</button>
+                            </div>
+                            <p class="q-popup-desc">相手（選手2）を選んで特訓を開始（互いの高い能力を鍛え合います）：</p>
+                            <div class="q-popup-members-list" id="quickSpecialMembersList">
+                                ${quickPartnerCandidates.length > 0 ? quickPartnerCandidates.map((m) => {
+                                    const roleStr = m.isPlayer ? ' [主将]' : (m.isClubDual ? ` [${m.originalClub}]` : '');
+                                    const includesCap = !!((partnerAMember && partnerAMember.isPlayer) || m.isPlayer);
+                                    const rawMode = ClubState.quickSpecialMode || (includesCap ? 'manual' : 'spectate');
+                                    const effMode = (!includesCap && rawMode === 'manual') ? 'spectate' : ((includesCap && !isCaptainAutoUnlocked() && rawMode !== 'manual') ? 'manual' : rawMode);
+                                    const btnLabel = effMode === 'spectate' ? '観戦 👀' : effMode === 'instant' ? '即時 ⚡' : '出陣 ⚔️';
                                     const effHp = getEffectiveMaxHealth(m);
                                     const hpNotice = (effHp < m.maxHealth) ? `HP:${effHp}/${m.maxHealth}` : `HP:${m.maxHealth}`;
                                     return `
-                                        <button type="button" class="btn-q-member-select" onclick="window.KendoClub.launchQuickSpecialPractice('${m.id}')">
+                                        <button type="button" class="btn-q-member-select" data-is-player="${m.isPlayer ? '1' : '0'}" onclick="window.KendoClub.launchQuickSpecialPractice('${m.id}')">
                                             <div class="q-member-btn-photo">
                                                 <span class="student-photo-frame">
                                                     ${window.FaceGenerator ? window.FaceGenerator.getMemberFaceSvg(m, 32, 42, { withFrame: false }) : ''}
@@ -6334,12 +6515,12 @@
                                             </div>
                                             <div class="q-mem-info">
                                                 <strong class="q-mem-name">${escapeHtml(m.name)}</strong>
-                                                <span class="q-mem-meta">${m.grade}年${dualStr} / 構え:${m.favStance === 'jodan' ? '上段' : m.favStance === 'waki' ? '下段' : '中段'} / 戦力:${Math.round(getMemberCombatPower(m))} / ${hpNotice}</span>
+                                                <span class="q-mem-meta">${m.grade}年${roleStr} / 構え:${m.favStance === 'jodan' ? '上段' : m.favStance === 'waki' ? '下段' : '中段'} / 戦力:${Math.round(getMemberCombatPower(m))} / ${hpNotice}</span>
                                             </div>
                                             <span class="q-mem-btn-label">${btnLabel}</span>
                                         </button>
                                     `;
-                                }).join('') : '<div class="q-empty-members">特訓可能な部員がいません</div>'}
+                                }).join('') : '<div class="q-empty-members">特訓可能な相手部員がいません</div>'}
                             </div>
                         </div>
                     </div>
@@ -7628,7 +7809,8 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('${escapeHtml(data.image)}', '${escapeHtml(data.title)}');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="${data.image}" alt="${escapeHtml(data.title)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">🥋</span>
@@ -7689,7 +7871,8 @@
                 ${data.qualBannerHtml ? `<div class="ceremony-qual-wrap">${data.qualBannerHtml}</div>` : ''}
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('${escapeHtml(data.image)}', '${escapeHtml(data.honorTitle)}');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="${data.image}" alt="${escapeHtml(data.honorTitle)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">${data.rankKey === 'win' ? '👑' : '🏆'}</span>
@@ -7767,7 +7950,8 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('img/ceremony/freshman_welcome.png', '新1年生入部・初めての稽古');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="img/ceremony/freshman_welcome.png" alt="新1年生入部・初めての稽古" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">🌸</span>
@@ -7876,7 +8060,8 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('img/ceremony/senior_retire.png', '3年生引退式');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="img/ceremony/senior_retire.png" alt="3年生引退式" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">🍂</span>
@@ -7950,7 +8135,8 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('img/ceremony/new_team_start.png', '新体制始動！新チーム結団式');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="img/ceremony/new_team_start.png" alt="新体制始動" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">👑</span>
@@ -8086,7 +8272,8 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('img/ceremony/club_ending.png', '部活動完結・旅立ちの時');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="img/ceremony/club_ending.png" alt="部活動完結" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">🎓</span>
@@ -8332,14 +8519,15 @@
                 </div>
 
                 <div class="ceremony-card">
-                    <div class="ceremony-art-wrap">
+                    <div class="ceremony-art-wrap is-zoomable-art" title="クリックしてイラストを拡大表示" onclick="window.KendoClub.showEventArtModal('img/story/prologue_revival.png', '廃部道場の復活');">
+                        <div class="event-art-zoom-badge">🔍 拡大</div>
                         <img class="ceremony-art-img" src="img/story/prologue_revival.png" alt="廃部道場の復活" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div class="ceremony-art-fallback" style="display:none;">
                             <span class="art-fallback-icon">🥋</span>
                             <span class="art-fallback-title">廃部からの再興</span>
                         </div>
                         <div class="ceremony-tagline-overlay">〜閉ざされていた扉が今、開かれる。先輩なき道場から始まる、俺たちの全国制覇〜</div>
-                        <button type="button" class="btn-replay-prologue-anime" onclick="window.KendoClub.replayPrologueVideo()" title="創部オープニングアニメをもう一度再生する">
+                        <button type="button" class="btn-replay-prologue-anime" onclick="event.stopPropagation(); window.KendoClub.replayPrologueVideo()" title="創部オープニングアニメをもう一度再生する">
                             🎬 アニメをもう一度観る
                         </button>
                     </div>
@@ -8618,19 +8806,111 @@
     }
 
     // ───────────────────────────────────────────
-    // マンツーマン指名特訓：実戦稽古（試合・自動観戦・即時判定）
+    // マンツーマン特訓：双方向パラメータ鍛錬ヘルパー
+    // お互いに「相手のほうが高いパラメータ」を +1〜+2 強化し、双方の調子を改善
     // ───────────────────────────────────────────
-    function startSpecialPracticeBout(targetMemberId, mode = 'manual') {
-        const playerMember = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
-        const targetMember = ClubState.members.find((m) => m.id === targetMemberId);
-        if (!playerMember || !targetMember) return;
-        if (targetMember.id === playerMember.id) return;
+    function applyMutualSpecialTrainingBonus(memberA, memberB) {
+        const STAT_COMPARE_LIST = [
+            { category: 'base', key: 'str', label: '腕力' },
+            { category: 'base', key: 'agi', label: '敏捷' },
+            { category: 'base', key: 'spi', label: '気魄' },
+            { category: 'skill', key: 'men', label: '面' },
+            { category: 'skill', key: 'kote', label: '小手' },
+            { category: 'skill', key: 'do', label: '胴' },
+            { category: 'skill', key: 'tsuki', label: '突き' },
+        ];
 
-        ClubState.selectedSpecialTargetId = targetMember.id;
+        const getVal = (m, item) => item.category === 'base'
+            ? (m[item.key] || 0)
+            : (m.skills ? (m.skills[item.key] || 0) : 0);
+
+        const addVal = (m, item, amount) => {
+            const curVal = getVal(m, item);
+            const finalVal = Math.min(STAT_HARD_MAX, curVal + amount);
+            const actual = finalVal - curVal;
+            if (actual > 0) {
+                if (item.category === 'base') {
+                    m[item.key] = finalVal;
+                } else {
+                    if (!m.skills) m.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
+                    m.skills[item.key] = finalVal;
+                }
+            }
+            return actual;
+        };
+
+        // 公平比較のため比較前スナップショットを取得
+        const snapA = {};
+        const snapB = {};
+        STAT_COMPARE_LIST.forEach((item) => {
+            snapA[item.key] = getVal(memberA, item);
+            snapB[item.key] = getVal(memberB, item);
+        });
+
+        const gainsA = [];
+        const gainsB = [];
+
+        STAT_COMPARE_LIST.forEach((item) => {
+            const aVal = snapA[item.key];
+            const bVal = snapB[item.key];
+            if (aVal > bVal) {
+                // Aのほうが高い項目 → Bを鍛える
+                const actual = addVal(memberB, item, Math.random() < 0.4 ? 2 : 1);
+                if (actual > 0) gainsB.push(`${item.label}+${actual}`);
+            } else if (bVal > aVal) {
+                // Bのほうが高い項目 → Aを鍛える
+                const actual = addVal(memberA, item, Math.random() < 0.4 ? 2 : 1);
+                if (actual > 0) gainsA.push(`${item.label}+${actual}`);
+            }
+        });
+
+        improveCondition(memberA);
+        improveCondition(memberB);
+
+        return { gainsA, gainsB };
+    }
+
+    // ───────────────────────────────────────────
+    // マンツーマン指名特訓：実戦稽古（試合・自動観戦・即時判定・任意ペア対応）
+    // ───────────────────────────────────────────
+    function startSpecialPracticeBout(partnerAIdOrTargetId, partnerBIdOrMode, maybeMode) {
+        // 後方互換：2引数 (targetId, mode) または 3引数 (partnerAId, partnerBId, mode) に対応
+        let partnerAId, partnerBId, mode;
+        if (maybeMode !== undefined || (partnerBIdOrMode && !['manual', 'spectate', 'instant'].includes(partnerBIdOrMode))) {
+            partnerAId = partnerAIdOrTargetId;
+            partnerBId = partnerBIdOrMode;
+            mode = maybeMode || 'manual';
+        } else {
+            const captain = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
+            partnerAId = captain ? captain.id : null;
+            partnerBId = partnerAIdOrTargetId;
+            mode = partnerBIdOrMode || 'manual';
+        }
+
+        let fighterA = ClubState.members.find((m) => m.id === partnerAId);
+        let fighterB = ClubState.members.find((m) => m.id === partnerBId);
+        if (!fighterA || !fighterB) return;
+        if (fighterA.id === fighterB.id) return;
+
+        ClubState.selectedSpecialPartnerAId = fighterA.id;
+        ClubState.selectedSpecialTargetId = fighterB.id;
+
+        // ペアに主将が含まれていて主将がB側にいる場合は、常に主将を赤側（fighterA）に配置して操作・表示を統一
+        if (!fighterA.isPlayer && fighterB.isPlayer) {
+            const tmp = fighterA;
+            fighterA = fighterB;
+            fighterB = tmp;
+        }
+
+        const hasCaptain = !!(fighterA.isPlayer || fighterB.isPlayer);
+        // 主将が含まれない仲間同士ペアで manual が指定された場合は安全に spectate へフォールバック
+        if (!hasCaptain && mode === 'manual') {
+            mode = 'spectate';
+        }
 
         // 即時判定モードの場合は試合画面へ遷移せず、その場でシミュレートして完了
         if (mode === 'instant') {
-            executeSpecialPracticeInstant(targetMemberId);
+            executeSpecialPracticeInstant(fighterA.id, fighterB.id);
             return;
         }
 
@@ -8642,33 +8922,35 @@
         }
 
         // 特訓相手部員の得意構えに応じたAIパターン
-        const stance = targetMember.favStance || targetMember.stance || 'chudan';
+        const stance = fighterB.favStance || fighterB.stance || 'chudan';
         let enemyPatterns = [];
         if (stance === 'jodan') {
             enemyPatterns = [
-                { stance: 'jodan', hint: `🔥【上段の構え】${targetMember.name}は頭上に構え「上段面」を狙っている！`, isDanger: true, weights: { 面: 60, 小手: 25, 胴: 15, 防御: 0, 崩し: 0, 突き: 0 } },
-                { stance: 'chudan', hint: `⚖️【中段の構え】${targetMember.name}は中段に戻りつつ「面」か「小手」を狙っている…`, isDanger: false, weights: { 面: 45, 小手: 35, 胴: 15, 防御: 5, 崩し: 0, 突き: 0 } },
+                { stance: 'jodan', hint: `🔥【上段の構え】${fighterB.name}は頭上に構え「上段面」を狙っている！`, isDanger: true, weights: { 面: 60, 小手: 25, 胴: 15, 防御: 0, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `⚖️【中段の構え】${fighterB.name}は中段に戻りつつ「面」か「小手」を狙っている…`, isDanger: false, weights: { 面: 45, 小手: 35, 胴: 15, 防御: 5, 崩し: 0, 突き: 0 } },
             ];
         } else if (stance === 'waki') {
             enemyPatterns = [
-                { stance: 'waki', hint: `🌊【下段の構え】${targetMember.name}は竹刀を低く構え「後の先防御」か「抜き胴」を狙っている！`, isDanger: false, weights: { 防御: 50, 胴: 30, 小手: 15, 面: 5, 崩し: 0, 突き: 0 } },
-                { stance: 'chudan', hint: `⚖️【中段の構え】${targetMember.name}は間合いを測りながら鋭い「小手」を狙う！`, isDanger: false, weights: { 小手: 50, 防御: 25, 面: 15, 胴: 10, 崩し: 0, 突き: 0 } },
+                { stance: 'waki', hint: `🌊【下段の構え】${fighterB.name}は竹刀を低く構え「後の先防御」か「抜き胴」を狙っている！`, isDanger: false, weights: { 防御: 50, 胴: 30, 小手: 15, 面: 5, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `⚖️【中段の構え】${fighterB.name}は間合いを測りながら鋭い「小手」を狙う！`, isDanger: false, weights: { 小手: 50, 防御: 25, 面: 15, 胴: 10, 崩し: 0, 突き: 0 } },
             ];
         } else {
             enemyPatterns = [
-                { stance: 'chudan', hint: `⚖️【中段の構え】${targetMember.name}は真っ直ぐ「面」か「小手」を狙っている！`, isDanger: false, weights: { 面: 45, 小手: 30, 胴: 15, 防御: 10, 崩し: 0, 突き: 0 } },
-                { stance: 'chudan', hint: `🛡️【中段の構え】${targetMember.name}は守りを固めつつ隙を伺っている…`, isDanger: false, weights: { 防御: 40, 面: 30, 小手: 20, 胴: 10, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `⚖️【中段の構え】${fighterB.name}は真っ直ぐ「面」か「小手」を狙っている！`, isDanger: false, weights: { 面: 45, 小手: 30, 胴: 15, 防御: 10, 崩し: 0, 突き: 0 } },
+                { stance: 'chudan', hint: `🛡️【中段の構え】${fighterB.name}は守りを固めつつ隙を伺っている…`, isDanger: false, weights: { 防御: 40, 面: 30, 小手: 20, 胴: 10, 崩し: 0, 突き: 0 } },
             ];
         }
 
-        const enemyArmorTheme = targetMember.armorTheme || {
+        const enemyArmorTheme = fighterB.armorTheme || {
             doStops: ['#1e293b', '#334155', '#475569', '#1e293b', '#0f172a'],
             muneFill: '#0f172a',
             muneStitch: 'rgba(56, 189, 248, 0.85)',
             tareLine: 'rgba(56, 189, 248, 0.65)',
         };
 
-        const enemyQuote = `「主将、胸を貸してください！全力で一本を狙います！」`;
+        const enemyQuote = fighterA.isPlayer
+            ? `「主将、胸を貸してください！全力で一本を狙います！」`
+            : `「${fighterA.name}、お互いに高め合おう！全力で一本を狙うぞ！」`;
 
         if (window.KendoGameEngine && window.KendoGameEngine.startCustomMatch) {
             window.KendoGameEngine.startCustomMatch({
@@ -8676,139 +8958,108 @@
                 isIntraClub: true,
                 isSpecialPractice: true,
                 isSpectating: (mode === 'spectate'),
-                roundName: (mode === 'spectate' ? 'マンツーマン特別指導（自動観戦）' : 'マンツーマン特別指導'),
-                boutPosName: (mode === 'spectate' ? '実戦特訓（観戦）' : '実戦特訓'),
+                roundName: (mode === 'spectate' ? 'マンツーマン特訓（自動観戦）' : 'マンツーマン特訓'),
+                boutPosName: (mode === 'spectate' ? '相互特訓（観戦）' : '相互特訓'),
                 tournamentType: 'dojo',
                 playerData: {
-                    id: playerMember.id,
-                    face: playerMember.face,
-                    name: playerMember.name,
-                    grade: playerMember.grade || (ClubState.captain ? ClubState.captain.grade : 1),
+                    id: fighterA.id,
+                    face: fighterA.face,
+                    name: fighterA.name,
+                    grade: fighterA.grade || 1,
                     schoolName: ClubState.schoolName,
                     prefecture: ClubState.prefecture,
-                    roleTitle: '主将',
-                    baseMaxHealth: playerMember.maxHealth || 6,
-                    maxHealth: getEffectiveMaxHealth(playerMember),
-                    fatigue: playerMember.fatigue || 0,
+                    roleTitle: fighterA.isPlayer ? '主将' : `${fighterA.grade || 1}年`,
+                    baseMaxHealth: fighterA.maxHealth || 6,
+                    maxHealth: getEffectiveMaxHealth(fighterA),
+                    fatigue: fighterA.fatigue || 0,
                     initialKiai: 0,
-                    favStance: playerMember.favStance || 'chudan',
-                    skills: playerMember.skills,
-                    specialTechnique: playerMember.specialTechnique,
-                    str: playerMember.str,
-                    agi: playerMember.agi,
-                    spi: playerMember.spi,
-                    armorTheme: playerMember.armorTheme,
+                    favStance: fighterA.favStance || 'chudan',
+                    skills: fighterA.skills,
+                    specialTechnique: fighterA.specialTechnique,
+                    str: fighterA.str,
+                    agi: fighterA.agi,
+                    spi: fighterA.spi,
+                    armorTheme: fighterA.armorTheme,
                 },
                 enemyData: {
-                    id: targetMember.id,
-                    face: targetMember.face,
-                    originalMember: targetMember,
-                    name: `${ClubState.schoolName}・${targetMember.name}`,
+                    id: fighterB.id,
+                    face: fighterB.face,
+                    originalMember: fighterB,
+                    name: `${ClubState.schoolName}・${fighterB.name}`,
                     schoolName: ClubState.schoolName,
                     prefecture: ClubState.prefecture,
-                    shortName: targetMember.name,
-                    grade: targetMember.grade || 1,
-                    role: targetMember.grade ? `${targetMember.grade}年` : '部員',
+                    shortName: fighterB.name,
+                    grade: fighterB.grade || 1,
+                    role: fighterB.grade ? `${fighterB.grade}年` : '部員',
                     rank: '',
                     styleTag: `${stance === 'jodan' ? '上段' : stance === 'waki' ? '下段の構え' : '中段'}の気迫`,
-                    baseMaxHealth: targetMember.maxHealth || 6,
-                    maxHealth: getEffectiveMaxHealth(targetMember),
-                    fatigue: targetMember.fatigue || 0,
+                    baseMaxHealth: fighterB.maxHealth || 6,
+                    maxHealth: getEffectiveMaxHealth(fighterB),
+                    fatigue: fighterB.fatigue || 0,
                     initialKiai: 0,
-                    str: targetMember.str,
-                    agi: targetMember.agi,
-                    spi: targetMember.spi,
-                    skills: targetMember.skills,
-                    specialTechnique: targetMember.specialTechnique,
+                    str: fighterB.str,
+                    agi: fighterB.agi,
+                    spi: fighterB.spi,
+                    skills: fighterB.skills,
+                    specialTechnique: fighterB.specialTechnique,
                     introQuote: enemyQuote,
                     armorTheme: enemyArmorTheme,
                     patterns: enemyPatterns,
                 },
                 onMatchEnd: function (result) {
-                    const isPlayerWin = result.winner === 'player';
-                    const isEnemyWin = result.winner === 'enemy';
+                    const isAWin = result.winner === 'player';
+                    const isBWin = result.winner === 'enemy';
 
-                    const pStats = {
-                        hits: (result.boutStats && result.boutStats.playerHits !== undefined) ? result.boutStats.playerHits : (isPlayerWin ? 1 : 0),
+                    const aStats = {
+                        hits: (result.boutStats && result.boutStats.playerHits !== undefined) ? result.boutStats.playerHits : (isAWin ? 1 : 0),
                         blocks: (result.boutStats && result.boutStats.playerBlocks !== undefined) ? result.boutStats.playerBlocks : 0,
                         rounds: result.rounds || (result.boutStats && result.boutStats.rounds) || 3,
-                        winningMove: isPlayerWin ? (result.winningMove || '面') : null,
+                        winningMove: isAWin ? (result.winningMove || '面') : null,
                         pushWins: (result.boutStats && result.boutStats.pushWins) || 0,
                         playerHpLost: (result.boutStats && result.boutStats.playerHpLost) || 0,
                         playerFatigueAdded: (result.boutStats && result.boutStats.playerFatigueAdded),
                     };
 
-                    const eStats = {
-                        hits: (result.boutStats && result.boutStats.enemyHits !== undefined) ? result.boutStats.enemyHits : (isEnemyWin ? 1 : 0),
+                    const bStats = {
+                        hits: (result.boutStats && result.boutStats.enemyHits !== undefined) ? result.boutStats.enemyHits : (isBWin ? 1 : 0),
                         blocks: (result.boutStats && result.boutStats.enemyBlocks !== undefined) ? result.boutStats.enemyBlocks : 0,
                         rounds: result.rounds || (result.boutStats && result.boutStats.rounds) || 3,
-                        winningMove: isEnemyWin ? (result.winningMove || '面') : null,
+                        winningMove: isBWin ? (result.winningMove || '面') : null,
                         pushWins: 0,
                         playerHpLost: (result.boutStats && result.boutStats.enemyHpLost) || 0,
                         playerFatigueAdded: (result.boutStats && result.boutStats.enemyFatigueAdded),
                     };
 
-                    const realPlayer = getRealClubMember(playerMember) || playerMember;
-                    const realTarget = getRealClubMember(targetMember) || targetMember;
+                    const realA = getRealClubMember(fighterA) || fighterA;
+                    const realB = getRealClubMember(fighterB) || fighterB;
 
-                    const pGrowth = applyBoutGrowth(realPlayer, pStats);
-                    const tGrowth = applyBoutGrowth(realTarget, eStats);
+                    const aGrowth = applyBoutGrowth(realA, aStats);
+                    const bGrowth = applyBoutGrowth(realB, bStats);
 
-                    // 主将直伝 特別指導ボーナス（試合結果に関係なく、主将のほうが高いパラメータをランダムUP）
-                    const STAT_COMPARE_LIST = [
-                        { category: 'base', key: 'str', label: '腕力' },
-                        { category: 'base', key: 'agi', label: '敏捷' },
-                        { category: 'base', key: 'spi', label: '気魄' },
-                        { category: 'skill', key: 'men', label: '面' },
-                        { category: 'skill', key: 'kote', label: '小手' },
-                        { category: 'skill', key: 'do', label: '胴' },
-                        { category: 'skill', key: 'tsuki', label: '突き' },
-                    ];
+                    // 双方向 相互鍛錬ボーナス（お互いに相手の方が高いパラメータを +1〜+2 強化）
+                    const { gainsA, gainsB } = applyMutualSpecialTrainingBonus(realA, realB);
 
-                    const mentorGains = [];
-                    STAT_COMPARE_LIST.forEach((item) => {
-                        const pVal = item.category === 'base' ? (realPlayer[item.key] || 0) : (realPlayer.skills ? realPlayer.skills[item.key] || 0 : 0);
-                        const tVal = item.category === 'base' ? (realTarget[item.key] || 0) : (realTarget.skills ? realTarget.skills[item.key] || 0 : 0);
+                    const outcomeText = isAWin
+                        ? `${realA.name}の一本勝ち（決まり手: ${result.winningMove || '面'}）`
+                        : (isBWin ? `${realB.name}の一本勝ち（決まり手: ${result.winningMove || '面'}）` : '互角の引き分け');
 
-                        // 主将のほうが高いパラメータなら、勝敗に関係なく確実にランダムUP（+1〜+2）
-                        if (pVal > tVal) {
-                            const gainAmount = Math.random() < 0.4 ? 2 : 1;
-                            const curVal = item.category === 'base' ? (realTarget[item.key] || 0) : (realTarget.skills ? realTarget.skills[item.key] || 0 : 0);
-                            const finalVal = Math.min(STAT_HARD_MAX, curVal + gainAmount);
-                            const actual = finalVal - curVal;
-                            if (actual > 0) {
-                                if (item.category === 'base') {
-                                    realTarget[item.key] = finalVal;
-                                } else {
-                                    if (!realTarget.skills) realTarget.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
-                                    realTarget.skills[item.key] = finalVal;
-                                }
-                                mentorGains.push(`${item.label}+${actual}`);
-                            }
-                        }
-                    });
+                    const formatPairSummary = (growth, mutualGains) => {
+                        const baseGains = (growth && growth.gainsText && growth.gainsText !== '成長なし') ? [growth.gainsText] : [];
+                        const allGains = [...baseGains, ...mutualGains];
+                        const fatigueAdded = (growth && growth.fatigueAdded) || 8;
+                        return `【成長】${allGains.length > 0 ? allGains.join(', ') : '維持'} (疲労+${fatigueAdded}%)`;
+                    };
 
-                    // 特訓効果として相手の調子を上向かせる
-                    improveCondition(realTarget);
+                    const aSummary = formatPairSummary(aGrowth, gainsA);
+                    const bSummary = formatPairSummary(bGrowth, gainsB);
 
-                    const outcomeText = isPlayerWin
-                        ? `主将の一本勝ち（決まり手: ${result.winningMove || '面'}）`
-                        : (isEnemyWin ? `${realTarget.name}の一本勝ち（決まり手: ${result.winningMove || '面'}）` : '互角の引き分け');
-
-                    const pSummary = pGrowth ? pGrowth.summary : '維持';
-                    const tBaseGains = (tGrowth && tGrowth.gainsText && tGrowth.gainsText !== '成長なし') ? [tGrowth.gainsText] : [];
-                    const allTargetGains = [...tBaseGains, ...mentorGains];
-                    const tFatigue = (tGrowth && tGrowth.fatigueAdded) || 8;
-                    const tSummary = `【成長】${allTargetGains.length > 0 ? allTargetGains.join(', ') : '維持'} (疲労+${tFatigue}%)`;
-                    const dualText = realTarget.isClubDual ? `（${realTarget.originalClub}掛け持ち）` : '';
-
-                    // 指導対象と主将以外の他部員も各自の個別稽古を実行
-                    const otherMembers = ClubState.members.filter((m) => m.id !== realPlayer.id && m.id !== realTarget.id);
+                    // ペア以外の他部員も各自の個別稽古を実行
+                    const otherMembers = ClubState.members.filter((m) => m.id !== realA.id && m.id !== realB.id);
                     applyAssignedPracticesForMembers(otherMembers);
 
                     const modeTag = mode === 'spectate' ? '👀【自動観戦】' : '';
                     const othersText = otherMembers.length > 0 ? `（他部員${otherMembers.length}名も各自の稽古を実行）` : '';
-                    const logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】${modeTag}主将が${realTarget.name}${dualText}へマンツーマン指名特訓を実施！実戦稽古（結果: ${outcomeText}）を通じて互いに心技体を鍛え上げました！${othersText}【${realTarget.name}】${tSummary} 【主将】${pSummary}`;
+                    const logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】${modeTag}${realA.name}と${realB.name}がマンツーマン相互特訓を実施！実戦稽古（結果: ${outcomeText}）を通じて互いに高い能力を鍛え合いました！${othersText}【${realA.name}】${aSummary} 【${realB.name}】${bSummary}`;
 
                     ClubState.activityLog.unshift(logEntry);
                     playStatUpSound();
@@ -8816,7 +9067,7 @@
                     if (ClubState.pendingEventData) {
                         ClubState.currentEventData = ClubState.pendingEventData;
                         ClubState.pendingEventData = null;
-                        ClubState.advanceWeekOnEventComplete = true; // 特訓実行後に保留イベントを開いたため、イベント完了時に週を進める
+                        ClubState.advanceWeekOnEventComplete = true;
                         ClubState.viewPhase = 'event_scene';
                     } else {
                         advanceCalendarWeek();
@@ -8837,118 +9088,98 @@
     }
 
     // ───────────────────────────────────────────
-    // マンツーマン指名特訓：即時判定シミュレータ
+    // マンツーマン指名特訓：即時判定シミュレータ（任意ペア・双方向成長対応）
     // ───────────────────────────────────────────
-    function executeSpecialPracticeInstant(targetMemberId) {
-        const playerMember = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
-        const targetMember = ClubState.members.find((m) => m.id === targetMemberId);
-        if (!playerMember || !targetMember) return;
-        if (targetMember.id === playerMember.id) return;
+    function executeSpecialPracticeInstant(partnerAIdOrTargetId, partnerBId) {
+        let fighterA, fighterB;
+        if (partnerBId !== undefined) {
+            fighterA = ClubState.members.find((m) => m.id === partnerAIdOrTargetId);
+            fighterB = ClubState.members.find((m) => m.id === partnerBId);
+        } else {
+            fighterA = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
+            fighterB = ClubState.members.find((m) => m.id === partnerAIdOrTargetId);
+        }
+        if (!fighterA || !fighterB) return;
+        if (fighterA.id === fighterB.id) return;
 
-        ClubState.selectedSpecialTargetId = targetMember.id;
+        ClubState.selectedSpecialPartnerAId = fighterA.id;
+        ClubState.selectedSpecialTargetId = fighterB.id;
 
-        const realPlayer = getRealClubMember(playerMember) || playerMember;
-        const realTarget = getRealClubMember(targetMember) || targetMember;
+        const realA = getRealClubMember(fighterA) || fighterA;
+        const realB = getRealClubMember(fighterB) || fighterB;
 
-        const pPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(realPlayer) : 100;
-        const tPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(realTarget) : 100;
+        const aPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(realA) : 100;
+        const bPower = (typeof getMemberCombatPower === 'function') ? getMemberCombatPower(realB) : 100;
 
-        const fatiguePenalty = Math.max(0.6, 1.0 - (((realPlayer.fatigue || 0) / 100) * 0.35));
-        const pFinal = pPower * fatiguePenalty;
-        const total = Math.max(1, pFinal + tPower);
-        const pWinRate = Math.min(0.92, Math.max(0.12, pFinal / total));
+        const aFatiguePenalty = Math.max(0.6, 1.0 - (((realA.fatigue || 0) / 100) * 0.35));
+        const bFatiguePenalty = Math.max(0.6, 1.0 - (((realB.fatigue || 0) / 100) * 0.35));
+        const aFinal = aPower * aFatiguePenalty;
+        const bFinal = bPower * bFatiguePenalty;
+        const total = Math.max(1, aFinal + bFinal);
+        const aWinRate = Math.min(0.92, Math.max(0.12, aFinal / total));
 
         const roll = Math.random();
-        const pTechPool = ['面', '面', '小手', '胴'];
-        if ((realPlayer.skills?.tsuki || 0) >= 12) pTechPool.push('突き');
-        const tTechPool = ['面', '小手', '小手', '胴'];
-        if ((realTarget.skills?.tsuki || 0) >= 12) tTechPool.push('突き');
+        const aTechPool = ['面', '面', '小手', '胴'];
+        if ((realA.skills?.tsuki || 0) >= 12) aTechPool.push('突き');
+        const bTechPool = ['面', '小手', '小手', '胴'];
+        if ((realB.skills?.tsuki || 0) >= 12) bTechPool.push('突き');
 
         const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-        let isPlayerWin = false;
-        let isEnemyWin = false;
+        let isAWin = false;
+        let isBWin = false;
         let winningMove = '面';
 
-        if (roll < pWinRate) {
-            isPlayerWin = true;
-            winningMove = pick(pTechPool);
-        } else if (roll > pWinRate + 0.15) {
-            isEnemyWin = true;
-            winningMove = pick(tTechPool);
+        if (roll < aWinRate) {
+            isAWin = true;
+            winningMove = pick(aTechPool);
+        } else if (roll > aWinRate + 0.15) {
+            isBWin = true;
+            winningMove = pick(bTechPool);
         }
 
-        const pStats = {
-            hits: isPlayerWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
+        const aStats = {
+            hits: isAWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
             blocks: Math.random() < 0.6 ? 2 : 1,
             rounds: 4,
-            winningMove: isPlayerWin ? winningMove : null,
+            winningMove: isAWin ? winningMove : null,
             pushWins: Math.random() < 0.5 ? 1 : 0,
         };
 
-        const eStats = {
-            hits: isEnemyWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
+        const bStats = {
+            hits: isBWin ? (Math.random() < 0.35 ? 2 : 1) : 0,
             blocks: Math.random() < 0.6 ? 2 : 1,
             rounds: 4,
-            winningMove: isEnemyWin ? winningMove : null,
+            winningMove: isBWin ? winningMove : null,
             pushWins: 0,
         };
 
-        const pGrowth = applyBoutGrowth(realPlayer, pStats);
-        const tGrowth = applyBoutGrowth(realTarget, eStats);
+        const aGrowth = applyBoutGrowth(realA, aStats);
+        const bGrowth = applyBoutGrowth(realB, bStats);
 
-        // 主将直伝 特別指導ボーナス（主将のほうが高いパラメータなら、勝敗に関係なく確実にランダムUP +1〜+2）
-        const STAT_COMPARE_LIST = [
-            { category: 'base', key: 'str', label: '腕力' },
-            { category: 'base', key: 'agi', label: '敏捷' },
-            { category: 'base', key: 'spi', label: '気魄' },
-            { category: 'skill', key: 'men', label: '面' },
-            { category: 'skill', key: 'kote', label: '小手' },
-            { category: 'skill', key: 'do', label: '胴' },
-            { category: 'skill', key: 'tsuki', label: '突き' },
-        ];
+        // 双方向 相互鍛錬ボーナス（お互いに相手の方が高いパラメータを +1〜+2 強化）
+        const { gainsA, gainsB } = applyMutualSpecialTrainingBonus(realA, realB);
 
-        const mentorGains = [];
-        STAT_COMPARE_LIST.forEach((item) => {
-            const pVal = item.category === 'base' ? (realPlayer[item.key] || 0) : (realPlayer.skills ? realPlayer.skills[item.key] || 0 : 0);
-            const tVal = item.category === 'base' ? (realTarget[item.key] || 0) : (realTarget.skills ? realTarget.skills[item.key] || 0 : 0);
+        const outcomeText = isAWin
+            ? `${realA.name}の一本勝ち（決まり手: ${winningMove}）`
+            : (isBWin ? `${realB.name}の一本勝ち（決まり手: ${winningMove}）` : '互角の引き分け');
 
-            if (pVal > tVal) {
-                const gainAmount = Math.random() < 0.4 ? 2 : 1;
-                const curVal = item.category === 'base' ? (realTarget[item.key] || 0) : (realTarget.skills ? realTarget.skills[item.key] || 0 : 0);
-                const finalVal = Math.min(STAT_HARD_MAX, curVal + gainAmount);
-                const actual = finalVal - curVal;
-                if (actual > 0) {
-                    if (item.category === 'base') {
-                        realTarget[item.key] = finalVal;
-                    } else {
-                        if (!realTarget.skills) realTarget.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
-                        realTarget.skills[item.key] = finalVal;
-                    }
-                    mentorGains.push(`${item.label}+${actual}`);
-                }
-            }
-        });
+        const formatPairSummary = (growth, mutualGains) => {
+            const baseGains = (growth && growth.gainsText && growth.gainsText !== '成長なし') ? [growth.gainsText] : [];
+            const allGains = [...baseGains, ...mutualGains];
+            const fatigueAdded = (growth && growth.fatigueAdded) || 8;
+            return `【成長】${allGains.length > 0 ? allGains.join(', ') : '維持'} (疲労+${fatigueAdded}%)`;
+        };
 
-        improveCondition(realTarget);
+        const aSummary = formatPairSummary(aGrowth, gainsA);
+        const bSummary = formatPairSummary(bGrowth, gainsB);
 
-        const outcomeText = isPlayerWin
-            ? `主将の一本勝ち（決まり手: ${winningMove}）`
-            : (isEnemyWin ? `${realTarget.name}の一本勝ち（決まり手: ${winningMove}）` : '互角の引き分け');
-
-        const pSummary = pGrowth ? pGrowth.summary : '維持';
-        const tBaseGains = (tGrowth && tGrowth.gainsText && tGrowth.gainsText !== '成長なし') ? [tGrowth.gainsText] : [];
-        const allTargetGains = [...tBaseGains, ...mentorGains];
-        const tFatigue = (tGrowth && tGrowth.fatigueAdded) || 8;
-        const tSummary = `【成長】${allTargetGains.length > 0 ? allTargetGains.join(', ') : '維持'} (疲労+${tFatigue}%)`;
-        const dualText = realTarget.isClubDual ? `（${realTarget.originalClub}掛け持ち）` : '';
-
-        // 指導対象と主将以外の他部員も各自の個別稽古を実行
-        const otherMembers = ClubState.members.filter((m) => m.id !== realPlayer.id && m.id !== realTarget.id);
+        // ペア以外の他部員も各自の個別稽古を実行
+        const otherMembers = ClubState.members.filter((m) => m.id !== realA.id && m.id !== realB.id);
         applyAssignedPracticesForMembers(otherMembers);
 
         const othersText = otherMembers.length > 0 ? `（他部員${otherMembers.length}名も各自の稽古を実行）` : '';
-        const logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】⚡【即時判定】主将が${realTarget.name}${dualText}へマンツーマン特別指導を実施！実戦稽古（結果: ${outcomeText}）を通じて互いに心技体を鍛え上げました！${othersText}【${realTarget.name}】${tSummary} 【主将】${pSummary}`;
+        const logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】⚡【即時判定】${realA.name}と${realB.name}がマンツーマン相互特訓を実施！実戦稽古（結果: ${outcomeText}）を通じて互いに高い能力を鍛え合いました！${othersText}【${realA.name}】${aSummary} 【${realB.name}】${bSummary}`;
 
         ClubState.activityLog.unshift(logEntry);
         playStatUpSound();
@@ -10199,12 +10430,54 @@
         },
 
         setMemberPractice: function (memberId, practiceId) {
-            const m = ClubState.members.find((item) => item.id === memberId);
-            if (m) {
-                m.assignedPractice = practiceId;
-                saveClubData();
-                renderClubUI();
+            const members = ClubState.members || [];
+            const m = members.find((item) => item.id === memberId);
+            if (!m) return;
+
+            const oldPartnerId = getSpecialPartnerId(m.assignedPractice);
+            const newPartnerId = getSpecialPartnerId(practiceId);
+
+            // 1. もともと誰かと特訓ペアを組んでいた場合の連動処理
+            if (oldPartnerId && oldPartnerId !== newPartnerId) {
+                const oldPartner = members.find((item) => item.id === oldPartnerId);
+                if (oldPartner && getSpecialPartnerId(oldPartner.assignedPractice) === m.id) {
+                    if (!newPartnerId) {
+                        // 特訓から他の通常稽古へ変更したとき：相手も同じメニューへ自動選択
+                        oldPartner.assignedPractice = practiceId;
+                    } else {
+                        // 別の相手との特訓へ切り替えたとき：旧相手は通常稽古へ戻す
+                        oldPartner.assignedPractice = 'suburi';
+                    }
+                }
             }
+
+            // 2. 新たに特訓ペア ('special:<newPartnerId>') を選択した場合の相互リンク
+            if (newPartnerId && newPartnerId !== m.id) {
+                const newPartner = members.find((item) => item.id === newPartnerId);
+                if (newPartner) {
+                    // 新相手がすでに別の選手とペアを組んでいた場合は旧ペアを解除
+                    const newPartnerOldId = getSpecialPartnerId(newPartner.assignedPractice);
+                    if (newPartnerOldId && newPartnerOldId !== m.id) {
+                        const displaced = members.find((item) => item.id === newPartnerOldId);
+                        if (displaced && getSpecialPartnerId(displaced.assignedPractice) === newPartner.id) {
+                            displaced.assignedPractice = 'suburi';
+                        }
+                    }
+                    m.assignedPractice = `special:${newPartner.id}`;
+                    newPartner.assignedPractice = `special:${m.id}`;
+
+                    // 特訓パネルのペア選択とも自動同期
+                    ClubState.selectedSpecialPartnerAId = m.id;
+                    ClubState.selectedSpecialTargetId = newPartner.id;
+                } else {
+                    m.assignedPractice = 'suburi';
+                }
+            } else {
+                m.assignedPractice = practiceId;
+            }
+
+            saveClubData();
+            renderClubUI();
         },
 
         setAllMembersPractice: function (practiceId) {
@@ -10216,9 +10489,17 @@
         },
 
         setFatiguedMembersRest: function (threshold = 60) {
-            ClubState.members.forEach((m) => {
+            const members = ClubState.members || [];
+            members.forEach((m) => {
                 if ((m.fatigue || 0) >= threshold) {
+                    const oldPartnerId = getSpecialPartnerId(m.assignedPractice);
                     m.assignedPractice = 'rest';
+                    if (oldPartnerId) {
+                        const oldPartner = members.find((item) => item.id === oldPartnerId);
+                        if (oldPartner && getSpecialPartnerId(oldPartner.assignedPractice) === m.id) {
+                            oldPartner.assignedPractice = 'rest';
+                        }
+                    }
                 }
             });
             saveClubData();
@@ -10229,26 +10510,56 @@
             showQuickAssignHelp(type);
         },
 
-        onChangeSpecialTarget: function (targetId) {
-            ClubState.selectedSpecialTargetId = targetId;
-            const sel = document.getElementById('selSpecialTarget');
-            if (sel && sel.value !== targetId) {
-                sel.value = targetId;
+        onChangeSpecialPartnerA: function (partnerAId) {
+            const prevA = ClubState.selectedSpecialPartnerAId;
+            ClubState.selectedSpecialPartnerAId = partnerAId;
+            if (ClubState.selectedSpecialTargetId === partnerAId) {
+                if (prevA && prevA !== partnerAId && ClubState.members.some((m) => m.id === prevA)) {
+                    ClubState.selectedSpecialTargetId = prevA;
+                } else {
+                    const alt = ClubState.members.find((m) => m.id !== partnerAId);
+                    ClubState.selectedSpecialTargetId = alt ? alt.id : null;
+                }
             }
             saveClubData();
+            renderClubUI();
+        },
+
+        onChangeSpecialTarget: function (targetId) {
+            const prevB = ClubState.selectedSpecialTargetId;
+            ClubState.selectedSpecialTargetId = targetId;
+            if (ClubState.selectedSpecialPartnerAId === targetId) {
+                if (prevB && prevB !== targetId && ClubState.members.some((m) => m.id === prevB)) {
+                    ClubState.selectedSpecialPartnerAId = prevB;
+                } else {
+                    const alt = ClubState.members.find((m) => m.id !== targetId);
+                    ClubState.selectedSpecialPartnerAId = alt ? alt.id : null;
+                }
+            }
+            saveClubData();
+            renderClubUI();
+        },
+
+        onChangeQuickSpecialPartnerA: function (partnerAId) {
+            this.onChangeSpecialPartnerA(partnerAId);
+            // ポップアップを開いたまま維持
+            this.toggleQuickSpecialPopup(true);
         },
 
         onSpecialPractice: function (mode = 'manual') {
-            const sel = document.getElementById('selSpecialTarget');
-            const targetId = (sel && sel.value) ? sel.value : ClubState.selectedSpecialTargetId;
-            if (targetId) {
+            const selA = document.getElementById('selSpecialPartnerA');
+            const selB = document.getElementById('selSpecialTarget');
+            const partnerAId = (selA && selA.value) ? selA.value : ClubState.selectedSpecialPartnerAId;
+            const targetId = (selB && selB.value) ? selB.value : ClubState.selectedSpecialTargetId;
+            if (partnerAId && targetId && partnerAId !== targetId) {
+                ClubState.selectedSpecialPartnerAId = partnerAId;
                 ClubState.selectedSpecialTargetId = targetId;
-                startSpecialPracticeBout(targetId, mode);
+                startSpecialPracticeBout(partnerAId, targetId, mode);
             }
         },
 
-        startSpecialPracticeBout: function (targetId, mode = 'manual') {
-            startSpecialPracticeBout(targetId, mode);
+        startSpecialPracticeBout: function (partnerAId, partnerBId, mode = 'manual') {
+            startSpecialPracticeBout(partnerAId, partnerBId, mode);
         },
 
         setQuickSpecialMode: function (mode) {
@@ -10256,16 +10567,23 @@
             const bar = document.getElementById('qSpecialModeBar');
             if (bar) {
                 const pills = bar.querySelectorAll('.btn-q-mode-pill');
-                pills.forEach((p, idx) => {
-                    const m = idx === 0 ? 'manual' : idx === 1 ? 'spectate' : 'instant';
-                    p.classList.toggle('active', m === mode);
+                pills.forEach((p) => {
+                    p.classList.toggle('active', p.getAttribute('data-mode') === mode);
                 });
             }
             const popup = document.getElementById('quickSpecialPopup');
+            const partnerA = ClubState.members.find((m) => m.id === ClubState.selectedSpecialPartnerAId);
             if (popup) {
-                const labels = popup.querySelectorAll('.q-mem-btn-label');
-                const btnLabel = mode === 'spectate' ? '観戦 👀' : mode === 'instant' ? '即時 ⚡' : '出陣 ⚔️';
-                labels.forEach((l) => { l.textContent = btnLabel; });
+                const rows = popup.querySelectorAll('.btn-q-member-select');
+                rows.forEach((row) => {
+                    const isRowPlayer = row.getAttribute('data-is-player') === '1';
+                    const includesCap = !!((partnerA && partnerA.isPlayer) || isRowPlayer);
+                    const effMode = (!includesCap && mode === 'manual') ? 'spectate' : ((includesCap && !isCaptainAutoUnlocked() && mode !== 'manual') ? 'manual' : mode);
+                    const labelEl = row.querySelector('.q-mem-btn-label');
+                    if (labelEl) {
+                        labelEl.textContent = effMode === 'spectate' ? '観戦 👀' : effMode === 'instant' ? '即時 ⚡' : '出陣 ⚔️';
+                    }
+                });
             }
         },
 
@@ -10278,12 +10596,22 @@
             if (overlay) overlay.style.display = willShow ? 'block' : 'none';
         },
 
-        launchQuickSpecialPractice: function (memberId) {
+        launchQuickSpecialPractice: function (memberBId) {
             this.toggleQuickSpecialPopup(false);
-            if (!memberId) return;
-            ClubState.selectedSpecialTargetId = memberId;
-            const mode = ClubState.quickSpecialMode || 'manual';
-            startSpecialPracticeBout(memberId, mode);
+            if (!memberBId) return;
+            const selA = document.getElementById('selQuickSpecialPartnerA');
+            const partnerAId = (selA && selA.value) ? selA.value : ClubState.selectedSpecialPartnerAId;
+            if (!partnerAId || partnerAId === memberBId) return;
+
+            ClubState.selectedSpecialPartnerAId = partnerAId;
+            ClubState.selectedSpecialTargetId = memberBId;
+
+            const mA = ClubState.members.find((m) => m.id === partnerAId);
+            const mB = ClubState.members.find((m) => m.id === memberBId);
+            const includesCap = !!((mA && mA.isPlayer) || (mB && mB.isPlayer));
+            const rawMode = ClubState.quickSpecialMode || (includesCap ? 'manual' : 'spectate');
+            const effMode = (!includesCap && rawMode === 'manual') ? 'spectate' : ((includesCap && !isCaptainAutoUnlocked() && rawMode !== 'manual') ? 'manual' : rawMode);
+            startSpecialPracticeBout(partnerAId, memberBId, effMode);
         },
 
         recruitDualClubMember: function (targetSlot = null) {

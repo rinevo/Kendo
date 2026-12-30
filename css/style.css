@@ -10505,6 +10505,50 @@ button.reset-btn {
     flex-wrap: wrap;
 }
 
+.special-pair-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+}
+
+.special-pair-vs {
+    font-size: 0.8rem;
+    flex-shrink: 0;
+    opacity: 0.85;
+}
+
+.q-popup-partner-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 8px;
+}
+
+.q-partner-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #fde047;
+    white-space: nowrap;
+}
+
+.sel-quick-partner {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 6px;
+}
+
 .sel-target-member {
     padding: 5px 8px !important;
     font-size: 0.78rem !important;
@@ -10742,6 +10786,35 @@ button.reset-btn {
 .indiv-fighter-box {
     padding: 6px 10px !important;
     text-align: left !important;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* 横幅が狭いとき：個人戦の赤・白選手カードを縦に並べて相手カードの見切れを防止 */
+@media (max-width: 900px) {
+    .individual-current-match-card .indiv-fighters-vs-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+    }
+
+    .indiv-fighter-box {
+        width: 100% !important;
+    }
+
+    .indiv-vs-center {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px;
+        padding: 0 !important;
+    }
+
+    .indiv-vs-badge {
+        font-size: 0.9rem !important;
+        margin: 0 !important;
+    }
 }
 
 .indiv-fighter-horizontal {
@@ -10915,16 +10988,9 @@ button.reset-btn {
     overflow-x: hidden !important;
 }
 
-.ceremony-art-wrap {
-    flex: 1 1 0;
-    min-height: 180px;
-    max-height: 64dvh !important;
-    aspect-ratio: auto !important;
-    margin-bottom: 0 !important;
-}
-
-/* 表彰式（閉会式）はイベント画面と同じ横幅でイラストの高さを削らず全領域を表示 */
-.ceremony-closing-view .ceremony-art-wrap {
+.ceremony-art-wrap,
+.event-art-wrap,
+.event-art-fullwidth {
     flex: 0 0 auto !important;
     width: 100% !important;
     max-width: none !important;
@@ -10935,10 +11001,27 @@ button.reset-btn {
     margin: 0 !important;
 }
 
+.ceremony-art-wrap .ceremony-art-img,
+.event-art-wrap .ceremony-art-img,
 .ceremony-closing-view .ceremony-art-img {
     width: 100% !important;
     height: auto !important;
     object-fit: contain !important;
+}
+
+/* 全セレモニー・ストーリーイラスト共通：拡大可能インジケータ */
+.is-zoomable-art {
+    position: relative;
+    cursor: zoom-in;
+}
+
+.ceremony-prologue-view .event-art-zoom-badge {
+    left: 12px !important;
+    right: auto !important;
+}
+
+.event-art-modal-overlay {
+    z-index: 15000 !important;
 }
 
 .ceremony-scroll-body,
@@ -11368,8 +11451,41 @@ button.reset-btn {
 
     /* 全国制覇ダッシュボード（スマホ：タブ切替＋下部固定バー） */
     .club-dashboard {
-        padding: 6px 8px calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 6px 8px calc(102px + env(safe-area-inset-bottom, 0px)) !important;
         gap: 6px !important;
+    }
+
+    .quick-bar-individual-row {
+        max-width: 600px;
+        margin: 0 auto 5px;
+        width: 100%;
+    }
+
+    .btn-quick-individual {
+        width: 100%;
+        height: 36px;
+        border: 1.5px solid #fef08a;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #d97706 0%, #f59e0b 55%, #eab308 100%);
+        color: #0f172a;
+        font-size: 0.84rem;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 10px;
+        box-shadow: 0 2px 10px rgba(245, 158, 11, 0.4);
+        touch-action: manipulation;
+    }
+
+    .btn-quick-individual:active {
+        transform: scale(0.97);
+    }
+
+    .btn-quick-practice {
+        height: 46px !important;
     }
 
     .club-subtitle {
@@ -11454,10 +11570,13 @@ button.reset-btn {
         height: 100%;
     }
 
-    /* セレモニー画面（スマホ） */
-    .ceremony-art-wrap {
-        min-height: 130px;
-        max-height: 36dvh !important;
+    /* セレモニー・イベント画面（スマホ）：イラストは高さ制限せず全表示 */
+    .ceremony-art-wrap,
+    .event-art-wrap,
+    .event-art-fullwidth {
+        min-height: 0 !important;
+        max-height: none !important;
+        height: auto !important;
     }
 }
 
@@ -11559,13 +11678,24 @@ button.reset-btn {
 
 /* ── 部内勝ち抜き戦 メインコンテナ ── */
 .kachinuki-view {
+    width: 100%;
     max-width: 1120px;
+    height: 100%;
+    max-height: 100%;
     margin: 0 auto;
-    padding: 12px 14px 28px;
+    padding: 12px 14px calc(28px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 14px;
     color: #f8fafc;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+
+.kachinuki-view > * {
+    flex-shrink: 0;
 }
 
 .kachinuki-header {

@@ -5404,8 +5404,9 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
     const width = 160;
     const height = 112;
     const cx = 80;
-    const cy = 54;
-    const r = 32; // 基準最大目盛り（50）の半径
+    const cy = 55;
+    const r = 35; // 最大目盛り（99）の半径
+    const MAX_SCALE = 99;
 
     // 4打突理合サイクル軸: 面(上), 小手(右), 胴(下), 突き(左)
     // 時計回りに: 面 ＞ 小手 ＞ 胴 ＞ 突き ＞ 面
@@ -5416,11 +5417,12 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
         { key: 'tsuki', label: '突', fullLabel: '突き', val: skills.tsuki || 8, angle: Math.PI },
     ];
 
-    // 目盛りグリッド (15, 30, 50)
+    // 目盛りグリッド (25, 50[基準強調], 75, 99[最大])
     const gridTicks = [
-        { val: 15, ratio: 15 / 50, stroke: 'rgba(148, 163, 184, 0.2)', strokeWidth: 1 },
-        { val: 30, ratio: 30 / 50, stroke: 'rgba(148, 163, 184, 0.28)', strokeWidth: 1 },
-        { val: 50, ratio: 1.0, stroke: isPlayer ? 'rgba(245, 158, 11, 0.6)' : 'rgba(56, 189, 248, 0.6)', strokeWidth: 1.4 },
+        { val: 25, ratio: 25 / MAX_SCALE, stroke: 'rgba(148, 163, 184, 0.16)', strokeWidth: 0.9, dash: '' },
+        { val: 50, ratio: 50 / MAX_SCALE, stroke: isPlayer ? 'rgba(250, 204, 21, 0.55)' : 'rgba(125, 211, 252, 0.55)', strokeWidth: 1.2, dash: '2.5 2' },
+        { val: 75, ratio: 75 / MAX_SCALE, stroke: 'rgba(148, 163, 184, 0.22)', strokeWidth: 0.9, dash: '' },
+        { val: MAX_SCALE, ratio: 1.0, stroke: isPlayer ? 'rgba(245, 158, 11, 0.72)' : 'rgba(56, 189, 248, 0.72)', strokeWidth: 1.4, dash: '' },
     ];
 
     let gridSvg = '';
@@ -5430,28 +5432,42 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
             const y = cy + Math.sin(a.angle) * r * tick.ratio;
             return `${x.toFixed(1)},${y.toFixed(1)}`;
         });
-        gridSvg += `<polygon points="${pts.join(' ')}" fill="none" stroke="${tick.stroke}" stroke-width="${tick.strokeWidth}" />\n`;
+        const dashAttr = tick.dash ? ` stroke-dasharray="${tick.dash}"` : '';
+        gridSvg += `<polygon points="${pts.join(' ')}" fill="none" stroke="${tick.stroke}" stroke-width="${tick.strokeWidth}"${dashAttr} />\n`;
     });
 
-    // 軸線
+    // 目盛り「50」および最大目盛り「99」のガイド数値表示（右上斜辺付近）
+    const g50r = r * (50 / MAX_SCALE) * 0.56;
+    const g99r = r * 0.56;
+    gridSvg += `<text x="${(cx + g50r + 2).toFixed(1)}" y="${(cy - g50r + 1).toFixed(1)}" font-size="7.2" font-weight="900" fill="${isPlayer ? 'rgba(253, 224, 71, 0.85)' : 'rgba(125, 211, 252, 0.85)'}" text-anchor="start">50</text>\n`;
+    gridSvg += `<text x="${(cx + g99r + 3).toFixed(1)}" y="${(cy - g99r).toFixed(1)}" font-size="7.2" font-weight="900" fill="rgba(148, 163, 184, 0.75)" text-anchor="start">99</text>\n`;
+
+    // 軸線（最大目盛り99までピッタリ描画）
     let axesSvg = '';
     axes.forEach((a) => {
-        const x = cx + Math.cos(a.angle) * (r * 1.08);
-        const y = cy + Math.sin(a.angle) * (r * 1.08);
+        const x = cx + Math.cos(a.angle) * r;
+        const y = cy + Math.sin(a.angle) * r;
         axesSvg += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148, 163, 184, 0.25)" stroke-width="1" />\n`;
     });
 
-    // データポリゴン
+    // データポリゴン（最大目盛り99を超えないようクランプ）
+    let hasOverLimit = false;
     const dataPts = axes.map((a) => {
-        const ratio = Math.max(0.12, a.val / 50);
+        const ratio = Math.min(1.0, Math.max(0.1, a.val / MAX_SCALE));
+        const isOver = a.val > 50;
+        if (isOver) hasOverLimit = true;
         const x = cx + Math.cos(a.angle) * r * ratio;
         const y = cy + Math.sin(a.angle) * r * ratio;
-        return { ...a, x, y, ratio };
+        return { ...a, x, y, ratio, isOver };
     });
     const polyStr = dataPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
-    const fillColor = isPlayer ? 'rgba(245, 158, 11, 0.38)' : 'rgba(56, 189, 248, 0.35)';
-    const strokeColor = isPlayer ? '#f59e0b' : '#38bdf8';
+    const fillColor = hasOverLimit
+        ? (isPlayer ? 'rgba(245, 158, 11, 0.48)' : 'rgba(56, 189, 248, 0.45)')
+        : (isPlayer ? 'rgba(245, 158, 11, 0.38)' : 'rgba(56, 189, 248, 0.35)');
+    const strokeColor = hasOverLimit
+        ? (isPlayer ? '#fbbf24' : '#00f0ff')
+        : (isPlayer ? '#f59e0b' : '#38bdf8');
 
     // ドット
     let dotsSvg = '';
@@ -5461,52 +5477,82 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
             const glowColor = isAdv ? '#4ade80' : (isPlayer ? '#fde047' : '#38bdf8');
             dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="none" stroke="${glowColor}" stroke-width="2.2" class="radar-active-point" />\n`;
             dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="${glowColor}" />\n`;
+        } else if (p.isOver) {
+            dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.8" fill="none" stroke="${isPlayer ? '#fde047' : '#38bdf8'}" stroke-width="1.2" stroke-dasharray="2 1.5" />\n`;
+            dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="${isPlayer ? '#fde047' : '#ffffff'}" />\n`;
         } else {
             const dotColor = isPlayer ? '#fde047' : '#7dd3fc';
-            dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="${dotColor}" />\n`;
+            dotsSvg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${dotColor}" />\n`;
         }
     });
 
-    // ラベルと数値
+    // ラベルと数値（50超え時は炎マークを数字の背後に重ねて表示）
     let labelsSvg = '';
     dataPts.forEach((p, i) => {
         const isActive = activeAction && (p.fullLabel === activeAction || p.label === activeAction);
-        let lx = p.x;
-        let ly = p.y;
+        let lx = cx;
+        let ly = cy;
         let anchor = 'middle';
         let baseline = 'central';
 
         if (i === 0) { // 上 (面)
-            ly = cy - Math.max(r + 14, r * p.ratio + 9);
+            ly = cy - (r + 10);
             baseline = 'auto';
         } else if (i === 1) { // 右 (小手)
-            lx = cx + Math.max(r + 15, r * p.ratio + 9);
+            lx = cx + (r + 10);
             anchor = 'start';
         } else if (i === 2) { // 下 (胴)
-            ly = cy + Math.max(r + 14, r * p.ratio + 11);
+            ly = cy + (r + 10);
             baseline = 'hanging';
         } else if (i === 3) { // 左 (突き)
-            lx = cx - Math.max(r + 15, r * p.ratio + 9);
+            lx = cx - (r + 10);
             anchor = 'end';
         }
 
+        const showFlame = p.isOver;
         let labelColor = isPlayer ? '#fef08a' : '#cbd5e1';
         let valColor = isPlayer ? '#fde047' : '#38bdf8';
         let advText = '';
+        if (showFlame) {
+            valColor = p.val >= MAX_SCALE ? '#fef08a' : '#ffedd5';
+        }
         if (isActive) {
             labelColor = isAdv ? '#86efac' : '#ffffff';
             valColor = isAdv ? '#4ade80' : '#facc15';
-            if (isAdv) advText = '<tspan font-size="9" font-weight="900" fill="#4ade80">有利</tspan>';
+            if (isAdv) advText = '<tspan font-size="8.5" font-weight="900" fill="#4ade80">有利</tspan>';
         }
 
-        labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="10.5" font-weight="800" fill="${labelColor}">${p.label}${advText}<tspan font-size="10" font-weight="900" fill="${valColor}"> ${p.val}</tspan></text>\n`;
+        if (showFlame) {
+            const mFs = 10.5;
+            const vFs = 10;
+            const numW = String(p.val).length * vFs * 0.58;
+            const labelW = mFs * (isActive && isAdv ? 2.5 : 1.05);
+            let flameX = lx;
+            if (anchor === 'start') {
+                flameX = lx + labelW + numW * 0.5;
+            } else if (anchor === 'end') {
+                flameX = lx - numW * 0.5;
+            } else {
+                flameX = lx + labelW * 0.5;
+            }
+            let flameY = ly;
+            if (baseline === 'auto') {
+                flameY = ly - mFs * 0.42;
+            } else if (baseline === 'hanging') {
+                flameY = ly + mFs * 0.48;
+            }
+            labelsSvg += `<text x="${flameX.toFixed(1)}" y="${flameY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13.5" opacity="0.78" pointer-events="none">🔥</text>\n`;
+        }
+
+        const numStrokeAttr = showFlame ? ' stroke="rgba(127, 29, 29, 0.92)" stroke-width="2" paint-order="stroke"' : '';
+        labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="10.5" font-weight="800" fill="${labelColor}">${p.label}${advText}<tspan font-size="10" font-weight="900" fill="${valColor}"${numStrokeAttr}> ${p.val}</tspan></text>\n`;
     });
 
     const svg = `
         <svg class="fighter-radar-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${who}の打突パラメータ">
             <g class="radar-grid">${gridSvg}</g>
             <g class="radar-axes">${axesSvg}</g>
-            <polygon points="${polyStr}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1.8" stroke-linejoin="round" />
+            <polygon points="${polyStr}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${hasOverLimit ? 2.2 : 1.8}" stroke-linejoin="round" />
             <g class="radar-dots">${dotsSvg}</g>
             <g class="radar-labels">${labelsSvg}</g>
         </svg>

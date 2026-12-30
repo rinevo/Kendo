@@ -412,7 +412,8 @@
                 <button type="button" class="dialogue-skip-btn" onclick="skipStoryDialogue()">⏩ スキップ</button>
             </div>
             <!-- 🎨 ストーリー対峙イラストバナー -->
-            <div class="dialogue-illustration-wrap" id="dialogueIllustWrap" style="display: none;">
+            <div class="dialogue-illustration-wrap is-zoomable-art" id="dialogueIllustWrap" style="display: none;" title="クリックしてイラストを拡大表示" onclick="event.stopPropagation(); var img=document.getElementById('dialogueIllustImg'); if(img && img.src && window.KendoClub && window.KendoClub.showEventArtModal) window.KendoClub.showEventArtModal(img.src, img.alt || '試練イラスト');">
+                <div class="event-art-zoom-badge">🔍 拡大</div>
                 <img id="dialogueIllustImg" src="" alt="試練イラスト" class="dialogue-illustration">
             </div>
             <div class="dialogue-body">
@@ -438,7 +439,8 @@
                 <p class="menkyo-subtitle">龍神館道場・五人掛け試練 完遂</p>
             </div>
             <!-- 🎨 免許皆伝授与式イラスト -->
-            <div class="menkyo-illustration-wrap" id="menkyoIllustWrap">
+            <div class="menkyo-illustration-wrap is-zoomable-art" id="menkyoIllustWrap" title="クリックしてイラストを拡大表示" onclick="event.stopPropagation(); var img=document.getElementById('menkyoIllustImg'); if(img && img.src && window.KendoClub && window.KendoClub.showEventArtModal) window.KendoClub.showEventArtModal(img.src, img.alt || '免許皆伝授与式');">
+                <div class="event-art-zoom-badge">🔍 拡大</div>
                 <img id="menkyoIllustImg" src="img/story/menkyo_kaiden.png" alt="免許皆伝授与式" class="menkyo-illustration">
             </div>
             <div class="menkyo-body">
