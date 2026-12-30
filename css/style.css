@@ -283,6 +283,82 @@ body.bg-dojo {
     transform: translateY(-1px);
 }
 
+/* 📜 起動時メニュー：免許皆伝バッジボタン */
+.menkyo-kaiden-badge-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 16px;
+    border-radius: 9999px;
+    border: 1.5px solid #facc15;
+    background: linear-gradient(135deg, rgba(120, 53, 15, 0.95) 0%, rgba(161, 98, 7, 0.95) 50%, rgba(113, 63, 18, 0.95) 100%);
+    color: #fef08a;
+    font-size: 0.84rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 16px rgba(250, 204, 21, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
+    user-select: none;
+    overflow: hidden;
+}
+
+.menkyo-kaiden-badge-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent 0%, rgba(254, 240, 138, 0.35) 50%, transparent 100%);
+    animation: menkyoBadgeShine 3.6s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes menkyoBadgeShine {
+    0%, 60% { left: -120%; }
+    100% { left: 160%; }
+}
+
+button.menkyo-kaiden-badge-btn:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.03);
+    border-color: #fef08a;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 24px rgba(250, 204, 21, 0.65);
+    filter: brightness(1.08);
+}
+
+button.menkyo-kaiden-badge-btn:active {
+    transform: translateY(0) scale(0.99);
+}
+
+.menkyo-badge-crest {
+    font-size: 1.05rem;
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+
+.menkyo-badge-label {
+    color: #fef08a;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.menkyo-badge-sub {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(254, 240, 138, 0.45);
+    color: #fde68a;
+}
+
+.mode-card.card-classic.has-menkyo {
+    border-color: rgba(250, 204, 21, 0.55);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 22px rgba(234, 179, 8, 0.16);
+}
+
 .op-global-toggle-label {
     display: inline-flex;
     align-items: center;
@@ -8610,6 +8686,360 @@ button.reset-btn:hover:not(:disabled) {
 .menkyo-btn:hover {
     transform: scale(1.02);
     box-shadow: 0 0 24px rgba(250, 204, 21, 0.6);
+}
+
+/* 📜 免許皆伝書（巻物・文書形式モーダル） */
+.menkyo-cert-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 3100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+    animation: fadeInModal 0.25s ease-out;
+}
+
+.menkyo-cert-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 6, 12, 0.84);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.menkyo-cert-stage {
+    position: relative;
+    z-index: 3101;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    max-width: 96vw;
+    max-height: 94vh;
+}
+
+.makimono-wrap {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    max-width: 880px;
+    width: 100%;
+    filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.82));
+    animation: makimonoUnroll 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: center center;
+}
+
+@keyframes makimonoUnroll {
+    from {
+        opacity: 0;
+        transform: scaleX(0.32);
+    }
+    to {
+        opacity: 1;
+        transform: scaleX(1);
+    }
+}
+
+/* 巻物の軸木（左右） */
+.makimono-roller {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 0 28px;
+    position: relative;
+    z-index: 2;
+}
+
+.roller-cap {
+    width: 32px;
+    height: 18px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #78350f 0%, #f59e0b 32%, #fef08a 52%, #b45309 80%, #451a03 100%);
+    border: 1px solid #451a03;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.roller-shaft {
+    flex: 1;
+    width: 24px;
+    background: linear-gradient(90deg, #27150a 0%, #5c2d12 28%, #854d0e 50%, #3b1c0a 78%, #1a0c04 100%);
+    border-left: 1px solid rgba(254, 240, 138, 0.28);
+    border-right: 1px solid rgba(0, 0, 0, 0.7);
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.55);
+}
+
+/* 和紙エリア */
+.makimono-paper {
+    flex: 1;
+    min-width: 0;
+    margin: 12px -4px;
+    padding: 18px 22px;
+    background:
+        radial-gradient(ellipse at 20% 20%, rgba(255, 251, 235, 0.75) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 80%, rgba(217, 179, 114, 0.35) 0%, transparent 60%),
+        linear-gradient(180deg, #f5ecd7 0%, #efe2c1 48%, #e8d5ab 100%);
+    border-top: 7px solid #3f220f;
+    border-bottom: 7px solid #3f220f;
+    box-shadow:
+        inset 18px 0 24px -12px rgba(69, 26, 3, 0.42),
+        inset -18px 0 24px -12px rgba(69, 26, 3, 0.42),
+        inset 0 2px 0 rgba(234, 179, 8, 0.55),
+        inset 0 -2px 0 rgba(234, 179, 8, 0.55);
+    color: #1c1917;
+    font-family: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", "Noto Serif JP", Georgia, serif;
+    overflow-x: auto;
+}
+
+.makimono-inner-border {
+    border: 2px solid rgba(146, 64, 14, 0.55);
+    outline: 1px solid rgba(180, 83, 9, 0.35);
+    outline-offset: -6px;
+    padding: 26px 30px;
+    min-height: 410px;
+    min-width: fit-content;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    background: rgba(255, 252, 244, 0.28);
+}
+
+/* 縦書き本文（右から左） */
+.makimono-writing-area {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: 100%;
+    max-height: 440px;
+    color: #1c1917;
+    letter-spacing: 0.14em;
+    line-height: 1.95;
+}
+
+.makimono-title {
+    margin: 0;
+    padding-left: 14px;
+    font-size: 2rem;
+    font-weight: 900;
+    letter-spacing: 0.28em;
+    color: #1c1917;
+    border-left: 2px solid rgba(180, 83, 9, 0.4);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.makimono-recipient {
+    font-size: 1.2rem;
+    font-weight: 800;
+    padding-top: 10px;
+    color: #292524;
+}
+
+.makimono-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: #292524;
+}
+
+.makimono-body p {
+    margin: 0;
+    text-indent: 1em;
+}
+
+.makimono-record {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 10px;
+    border-right: 1px dashed rgba(146, 64, 14, 0.45);
+    border-left: 1px dashed rgba(146, 64, 14, 0.45);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #451a03;
+}
+
+.makimono-record-line {
+    white-space: nowrap;
+}
+
+.makimono-signature-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-right: auto;
+    padding-bottom: 4px;
+}
+
+.makimono-date {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #44403c;
+}
+
+.makimono-issuer {
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    color: #1c1917;
+}
+
+/* 朱印（落款印） */
+.makimono-hanko {
+    writing-mode: vertical-rl;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 2.5px solid #b91c1c;
+    border-radius: 4px;
+    color: #b91c1c;
+    font-size: 0.78rem;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    background: rgba(185, 28, 28, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.35);
+    transform: rotate(-3deg);
+    user-select: none;
+}
+
+.menkyo-cert-actions {
+    text-align: center;
+}
+
+button.menkyo-cert-close-btn {
+    padding: 10px 28px;
+    border-radius: 999px;
+    border: 1.5px solid #facc15;
+    background: linear-gradient(135deg, #451a03 0%, #78350f 50%, #451a03 100%);
+    color: #fef08a;
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 16px rgba(250, 204, 21, 0.28);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+button.menkyo-cert-close-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7), 0 0 22px rgba(250, 204, 21, 0.55);
+    filter: brightness(1.1);
+}
+
+/* 📱 モバイルでは上下軸木の縦長巻物（横書き）に切り替え */
+@media (max-width: 760px) {
+    .menkyo-cert-modal {
+        padding: 12px;
+        align-items: flex-start;
+    }
+
+    .makimono-wrap {
+        flex-direction: column;
+        max-width: 480px;
+        animation-name: makimonoUnrollVertical;
+    }
+
+    @keyframes makimonoUnrollVertical {
+        from {
+            opacity: 0;
+            transform: scaleY(0.35);
+        }
+        to {
+            opacity: 1;
+            transform: scaleY(1);
+        }
+    }
+
+    .makimono-roller {
+        flex-direction: row;
+        flex: 0 0 22px;
+        width: 100%;
+    }
+
+    .roller-cap {
+        width: 16px;
+        height: 26px;
+        background: linear-gradient(180deg, #78350f 0%, #f59e0b 32%, #fef08a 52%, #b45309 80%, #451a03 100%);
+    }
+
+    .roller-shaft {
+        height: 20px;
+        width: auto;
+        background: linear-gradient(180deg, #27150a 0%, #5c2d12 28%, #854d0e 50%, #3b1c0a 78%, #1a0c04 100%);
+    }
+
+    .makimono-paper {
+        margin: -3px 10px;
+        padding: 14px;
+        border-top: none;
+        border-bottom: none;
+        border-left: 6px solid #3f220f;
+        border-right: 6px solid #3f220f;
+        box-shadow:
+            inset 0 16px 20px -12px rgba(69, 26, 3, 0.42),
+            inset 0 -16px 20px -12px rgba(69, 26, 3, 0.42);
+    }
+
+    .makimono-inner-border {
+        padding: 18px 16px;
+        min-height: 0;
+    }
+
+    .makimono-writing-area {
+        writing-mode: horizontal-tb;
+        max-height: none;
+        gap: 14px;
+        letter-spacing: 0.06em;
+        line-height: 1.85;
+    }
+
+    .makimono-title {
+        text-align: center;
+        padding-left: 0;
+        padding-bottom: 10px;
+        font-size: 1.55rem;
+        border-left: none;
+        border-bottom: 2px solid rgba(180, 83, 9, 0.4);
+    }
+
+    .makimono-recipient {
+        padding-top: 0;
+        font-size: 1.05rem;
+    }
+
+    .makimono-body {
+        font-size: 0.9rem;
+        gap: 10px;
+    }
+
+    .makimono-record {
+        border-right: none;
+        border-left: none;
+        border-top: 1px dashed rgba(146, 64, 14, 0.45);
+        border-bottom: 1px dashed rgba(146, 64, 14, 0.45);
+        padding: 10px 4px;
+        font-size: 0.84rem;
+    }
+
+    .makimono-record-line {
+        white-space: normal;
+    }
+
+    .makimono-signature-block {
+        margin-right: 0;
+        align-items: flex-end;
+        gap: 6px;
+    }
 }
 
 /* ───────────────────────────────────────────

@@ -2527,9 +2527,136 @@ function closeStoryDialogue() {
     }
 }
 
-// 📜 免許皆伝エピローグモーダルの表示
+const MENKYO_KAIDEN_STORAGE_KEY = 'kendo_menkyo_kaiden_v1';
+
+function getMenkyoKaidenRecord() {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem(MENKYO_KAIDEN_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.achieved) {
+            return parsed;
+        }
+    } catch (e) {
+        console.warn('Failed to load menkyo kaiden record:', e);
+    }
+    return null;
+}
+
+function saveMenkyoKaidenRecord(winningMove) {
+    if (typeof localStorage === 'undefined') return null;
+    const nowIso = new Date().toISOString();
+    const prev = getMenkyoKaidenRecord();
+    const record = {
+        achieved: true,
+        achievedAt: (prev && prev.achievedAt) ? prev.achievedAt : nowIso,
+        lastAchievedAt: nowIso,
+        finalWinningMove: winningMove || (prev && prev.finalWinningMove) || '面',
+        clearCount: ((prev && typeof prev.clearCount === 'number') ? prev.clearCount : 0) + 1,
+    };
+    try {
+        localStorage.setItem(MENKYO_KAIDEN_STORAGE_KEY, JSON.stringify(record));
+    } catch (e) {
+        console.warn('Failed to save menkyo kaiden record:', e);
+    }
+    updateMenkyoKaidenBadgeUI();
+    return record;
+}
+
+function formatMenkyoDate(isoStr) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function toKanjiNumber(num) {
+    const digits = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+    const n = Math.floor(Number(num));
+    if (!Number.isFinite(n) || n <= 0) return '〇';
+    if (n < 10) return digits[n];
+    if (n < 100) {
+        const tens = Math.floor(n / 10);
+        const ones = n % 10;
+        return `${tens === 1 ? '' : digits[tens]}十${ones === 0 ? '' : digits[ones]}`;
+    }
+    return String(n).split('').map((ch) => digits[Number(ch)] || ch).join('');
+}
+
+function formatMenkyoKanjiDate(isoStr) {
+    const d = isoStr ? new Date(isoStr) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    let yearLabel = `${toKanjiNumber(y)}年`;
+    if (y > 2019 || (y === 2019 && m >= 5)) {
+        const reiwaYear = y - 2018;
+        yearLabel = reiwaYear === 1 ? '令和元年' : `令和${toKanjiNumber(reiwaYear)}年`;
+    }
+    return `${yearLabel}${toKanjiNumber(m)}月${toKanjiNumber(day)}日`;
+}
+
+function updateMenkyoKaidenBadgeUI() {
+    const record = getMenkyoKaidenRecord();
+    const achieved = !!(record && record.achieved);
+    const badgeBtn = document.getElementById('menkyoKaidenBadgeBtn');
+    const classicCard = document.querySelector('.mode-card.card-classic');
+    if (badgeBtn) {
+        badgeBtn.style.display = achieved ? 'inline-flex' : 'none';
+        if (achieved) {
+            const dateText = formatMenkyoDate(record.achievedAt);
+            badgeBtn.title = dateText
+                ? `勝ち抜き五人掛け 完全制覇（${dateText} 達成）— クリックで免許皆伝書を表示`
+                : '勝ち抜き五人掛け 完全制覇の証 — クリックで免許皆伝書を表示';
+        }
+    }
+    if (classicCard) {
+        classicCard.classList.toggle('has-menkyo', achieved);
+    }
+}
+
+// 📜 免許皆伝書（巻物・文書形式モーダル）の表示
+function showMenkyoScrollCertModal() {
+    const modal = document.getElementById('menkyoScrollCertModal');
+    if (!modal) return;
+    const record = getMenkyoKaidenRecord();
+    const winningMove = (record && record.finalWinningMove) || '面';
+    const achievedDateStr = formatMenkyoKanjiDate((record && record.lastAchievedAt) || (record && record.achievedAt));
+    const clearCount = (record && typeof record.clearCount === 'number' && record.clearCount > 1) ? record.clearCount : 0;
+
+    const recordEl = document.getElementById('menkyoCertRecord');
+    if (recordEl) {
+        const lines = [
+            `一、五人掛け完全制覇　決まり手「${winningMove}」あり`,
+            '一、授与位階　龍神館道場 師範代之皆伝',
+        ];
+        if (clearCount > 1) {
+            lines.push(`一、完遂之記　通算${toKanjiNumber(clearCount)}度制覇`);
+        }
+        recordEl.innerHTML = lines.map((line) => `<div class="makimono-record-line">${line}</div>`).join('');
+    }
+
+    const dateEl = document.getElementById('menkyoCertDate');
+    if (dateEl) {
+        dateEl.textContent = achievedDateStr || formatMenkyoKanjiDate(new Date().toISOString());
+    }
+
+    modal.style.display = 'flex';
+}
+
+function closeMenkyoScrollCertModal() {
+    const modal = document.getElementById('menkyoScrollCertModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+// 📜 免許皆伝エピローグモーダルの表示（勝ち抜き五人掛け完遂直後の演出画面）
 function showMenkyoKaidenModal() {
     if (!menkyoKaidenModal) return;
+
     if (window.KendoBGM && window.KendoBGM.play) {
         window.KendoBGM.play('victory');
     }
@@ -2553,7 +2680,6 @@ function showMenkyoKaidenModal() {
     }
 
     if (menkyoStats) {
-        const totalRounds = (state.boutStats && state.boutStats.rounds) ? state.boutStats.rounds : state.round;
         menkyoStats.innerHTML = `
             <div class="menkyo-stats-title">🏆 試練達成戦績</div>
             <div>撃破人数: 5人（先鋒・健太 / 次鋒・佐々木 / 中堅・鬼塚 / 副将・霞 / 大将・龍禅）</div>
@@ -2609,9 +2735,13 @@ window.addEventListener('keydown', (e) => {
         }
     } else if (e.key === 'Escape') {
         const hbModal = document.getElementById('studentHandbookModal');
+        const certModal = document.getElementById('menkyoScrollCertModal');
         if (hbModal && hbModal.style.display !== 'none' && window.FaceGenerator && typeof window.FaceGenerator.closeHandbookModal === 'function') {
             e.preventDefault();
             window.FaceGenerator.closeHandbookModal();
+        } else if (certModal && certModal.style.display !== 'none') {
+            e.preventDefault();
+            closeMenkyoScrollCertModal();
         } else if (storyDialogueModal && storyDialogueModal.style.display !== 'none') {
             e.preventDefault();
             skipStoryDialogue();
@@ -2627,6 +2757,8 @@ window.advanceStoryDialogue = advanceStoryDialogue;
 window.skipStoryDialogue = skipStoryDialogue;
 window.closeMenkyoModal = closeMenkyoModal;
 window.showMenkyoKaidenModal = showMenkyoKaidenModal;
+window.showMenkyoScrollCertModal = showMenkyoScrollCertModal;
+window.closeMenkyoScrollCertModal = closeMenkyoScrollCertModal;
 
 let refereeHideTimer = null;
 let pendingImpactTimer = null;
@@ -7893,9 +8025,9 @@ function startClosingCeremony() {
                         isVictory ? `勝負あり（${enemyData.shortName}戦）` : `一本取られ（${enemyData.shortName}戦）`,
                         enemyData.avatarEmoji,
                         () => {
-                            // 龍禅（大将）を撃破して完全制覇した場合
+                            // 5人全員を撃破して完全制覇した場合
                             const allCleared = state.clearedStages.size === ENEMY_ROSTER.length;
-                            if (isVictory && allCleared && state.stageIndex === ENEMY_ROSTER.length - 1) {
+                            if (isVictory && allCleared) {
                                 setTimeout(() => {
                                     showMenkyoKaidenModal();
                                 }, 350);
@@ -9395,8 +9527,11 @@ function playRound(playerAction) {
             };
         } else {
             const allCleared = state.clearedStages.size === ENEMY_ROSTER.length;
-            if (allCleared && state.stageIndex === ENEMY_ROSTER.length - 1) {
-                finalStatusMessage = `🎉 天下無双！！大将【${enemyData.name}】を破り、勝ち抜き五人掛けを完全制覇しました！！（第${state.round}合）`;
+            if (allCleared) {
+                saveMenkyoKaidenRecord(pMoveName || state.finalWinningMove || state.lastWinningMove || '面');
+            }
+            if (allCleared) {
+                finalStatusMessage = `🎉 天下無双！！${enemyData.role}【${enemyData.name}】を破り、勝ち抜き五人掛けを完全制覇しました！！（第${state.round}合）`;
                 finalStatusType = 'victory';
                 calloutData = {
                     winner: 'player',
@@ -10016,6 +10151,29 @@ window.KendoGameEngine = {
         if (window.KendoGameEngine && window.KendoGameEngine.updateOpeningAnimeToggleUI) {
             window.KendoGameEngine.updateOpeningAnimeToggleUI();
         }
+
+        if (window.KendoGameEngine && window.KendoGameEngine.updateMenkyoKaidenBadgeUI) {
+            window.KendoGameEngine.updateMenkyoKaidenBadgeUI();
+        }
+    },
+
+    // 📜 免許皆伝バッジの状態取得・UI更新・メニューからの免許皆伝書表示
+    hasMenkyoKaiden: function () {
+        const rec = getMenkyoKaidenRecord();
+        return !!(rec && rec.achieved);
+    },
+
+    getMenkyoKaidenRecord: function () {
+        return getMenkyoKaidenRecord();
+    },
+
+    updateMenkyoKaidenBadgeUI: function () {
+        updateMenkyoKaidenBadgeUI();
+    },
+
+    openMenkyoKaidenFromMenu: function () {
+        if (!window.KendoGameEngine.hasMenkyoKaiden()) return;
+        showMenkyoScrollCertModal();
     },
 
     // 🎬 オープニングアニメ設定（両モード共通）の取得・更新

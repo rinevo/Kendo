@@ -81,6 +81,11 @@
             <div class="mode-select-hero">
                 <p class="mode-select-lead">読み合いと間合いの駆け引き — プレイするモードを選択してください</p>
                 <div class="mode-select-top-controls">
+                    <button type="button" id="menkyoKaidenBadgeBtn" class="menkyo-kaiden-badge-btn" style="display: none;" onclick="event.stopPropagation(); window.KendoGameEngine && window.KendoGameEngine.openMenkyoKaidenFromMenu();" title="勝ち抜き五人掛け 完全制覇の証 — クリックで免許皆伝書を表示">
+                        <span class="menkyo-badge-crest">📜</span>
+                        <span class="menkyo-badge-label">免許皆伝</span>
+                        <span class="menkyo-badge-sub">皆伝書を見る</span>
+                    </button>
                     <div class="op-anime-global-control" onclick="event.stopPropagation()">
                         <label class="op-global-toggle-label" for="globalOpAnimeToggle" title="五人掛け＆全国制覇のオープニングアニメ再生を一括でON/OFF切り替えします">
                             <span class="op-toggle-icon">🎬</span>
@@ -458,6 +463,53 @@
             </div>
             <div class="menkyo-actions">
                 <button type="button" class="start-btn menkyo-btn" onclick="closeMenkyoModal()">🏆 試練を終える</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 📜 免許皆伝書（巻物・文書形式モーダル：起動時メニューのバッジから表示） -->
+    <div id="menkyoScrollCertModal" class="menkyo-cert-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="menkyoCertTitle">
+        <div class="menkyo-cert-backdrop" onclick="closeMenkyoScrollCertModal()"></div>
+        <div class="menkyo-cert-stage">
+            <div class="makimono-wrap">
+                <div class="makimono-roller makimono-roller-left" aria-hidden="true">
+                    <span class="roller-cap roller-cap-top"></span>
+                    <span class="roller-shaft"></span>
+                    <span class="roller-cap roller-cap-bottom"></span>
+                </div>
+
+                <div class="makimono-paper">
+                    <div class="makimono-inner-border">
+                        <div class="makimono-writing-area">
+                            <h2 id="menkyoCertTitle" class="makimono-title">免許皆伝之書</h2>
+                            <div class="makimono-recipient">挑戦者 殿</div>
+                            <div class="makimono-body" id="menkyoCertBody">
+                                <p>貴殿、龍神館道場五人掛けの試練に挑み、先鋒・健太、次鋒・佐々木、中堅・鬼塚、副将・霞、大将・龍禅の五剣士を悉く破り、心技体の極致を体得せり。</p>
+                                <p>依ってここに我が道場奥義の全てを伝授し、最高位たる『免許皆伝』を授与するもの也。</p>
+                                <p>願わくば勝敗の彼方に「交剣知愛」の誠を忘れず、生涯剣の道を精進せられんことを。</p>
+                            </div>
+                            <div class="makimono-record" id="menkyoCertRecord"></div>
+                            <div class="makimono-signature-block">
+                                <div class="makimono-date" id="menkyoCertDate"></div>
+                                <div class="makimono-issuer">龍神館道場 師範　大将 龍禅</div>
+                                <div class="makimono-hanko" aria-label="落款印：皆伝之印">
+                                    <span>皆伝</span>
+                                    <span>之印</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="makimono-roller makimono-roller-right" aria-hidden="true">
+                    <span class="roller-cap roller-cap-top"></span>
+                    <span class="roller-shaft"></span>
+                    <span class="roller-cap roller-cap-bottom"></span>
+                </div>
+            </div>
+
+            <div class="menkyo-cert-actions">
+                <button type="button" class="menkyo-cert-close-btn" onclick="closeMenkyoScrollCertModal()">📜 巻物を閉じる</button>
             </div>
         </div>
     </div>
