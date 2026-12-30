@@ -5401,11 +5401,11 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
     const isPlayer = who === 'player';
     const stats = getFighterStats(who);
     const skills = (stats && stats.skills) || { men: 10, kote: 10, do: 10, tsuki: 8 };
-    const width = 160;
-    const height = 112;
-    const cx = 80;
-    const cy = 55;
-    const r = 35; // 最大目盛り（99）の半径
+    const width = 166;
+    const height = 124;
+    const cx = 83;
+    const cy = 62;
+    const r = 33; // 最大目盛り（99）の半径
     const MAX_SCALE = 99;
 
     // 4打突理合サイクル軸: 面(上), 小手(右), 胴(下), 突き(左)
