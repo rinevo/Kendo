@@ -5401,12 +5401,15 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
     const isPlayer = who === 'player';
     const stats = getFighterStats(who);
     const skills = (stats && stats.skills) || { men: 10, kote: 10, do: 10, tsuki: 8 };
-    const width = 166;
-    const height = 124;
-    const cx = 83;
-    const cy = 62;
-    const r = 33; // 最大目盛り（99）の半径
+    const width = 160;
+    const height = 118;
+    const cx = 80;
+    const cy = 59;
+    const r = 28; // 最大目盛り（99）の半径（大きめフォントでも収まる設計）
     const MAX_SCALE = 99;
+    const mainFontSize = 17.5;
+    const valFontSize = 16.0;
+    const guideFontSize = 10.0;
 
     // 4打突理合サイクル軸: 面(上), 小手(右), 胴(下), 突き(左)
     // 時計回りに: 面 ＞ 小手 ＞ 胴 ＞ 突き ＞ 面
@@ -5439,8 +5442,8 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
     // 目盛り「50」および最大目盛り「99」のガイド数値表示（右上斜辺付近）
     const g50r = r * (50 / MAX_SCALE) * 0.56;
     const g99r = r * 0.56;
-    gridSvg += `<text x="${(cx + g50r + 2).toFixed(1)}" y="${(cy - g50r + 1).toFixed(1)}" font-size="7.2" font-weight="900" fill="${isPlayer ? 'rgba(253, 224, 71, 0.85)' : 'rgba(125, 211, 252, 0.85)'}" text-anchor="start">50</text>\n`;
-    gridSvg += `<text x="${(cx + g99r + 3).toFixed(1)}" y="${(cy - g99r).toFixed(1)}" font-size="7.2" font-weight="900" fill="rgba(148, 163, 184, 0.75)" text-anchor="start">99</text>\n`;
+    gridSvg += `<text x="${(cx + g50r + 2).toFixed(1)}" y="${(cy - g50r + 1).toFixed(1)}" font-size="${guideFontSize}" font-weight="900" fill="${isPlayer ? 'rgba(253, 224, 71, 0.85)' : 'rgba(125, 211, 252, 0.85)'}" text-anchor="start">50</text>\n`;
+    gridSvg += `<text x="${(cx + g99r + 3).toFixed(1)}" y="${(cy - g99r).toFixed(1)}" font-size="${guideFontSize}" font-weight="900" fill="rgba(148, 163, 184, 0.75)" text-anchor="start">99</text>\n`;
 
     // 軸線（最大目盛り99までピッタリ描画）
     let axesSvg = '';
@@ -5486,7 +5489,7 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
         }
     });
 
-    // ラベルと数値（50超え時は炎マークを数字の背後に重ねて表示）
+    // ラベルと数値（特訓画面と同一フォント・表記、50超え時は炎マークを数字の背後に重ねて表示）
     let labelsSvg = '';
     dataPts.forEach((p, i) => {
         const isActive = activeAction && (p.fullLabel === activeAction || p.label === activeAction);
@@ -5496,37 +5499,33 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
         let baseline = 'central';
 
         if (i === 0) { // 上 (面)
-            ly = cy - (r + 10);
+            ly = cy - (r + 9);
             baseline = 'auto';
         } else if (i === 1) { // 右 (小手)
-            lx = cx + (r + 10);
+            lx = cx + (r + 8);
             anchor = 'start';
         } else if (i === 2) { // 下 (胴)
-            ly = cy + (r + 10);
+            ly = cy + (r + 9);
             baseline = 'hanging';
         } else if (i === 3) { // 左 (突き)
-            lx = cx - (r + 10);
+            lx = cx - (r + 8);
             anchor = 'end';
         }
 
         const showFlame = p.isOver;
         let labelColor = isPlayer ? '#fef08a' : '#cbd5e1';
         let valColor = isPlayer ? '#fde047' : '#38bdf8';
-        let advText = '';
         if (showFlame) {
             valColor = p.val >= MAX_SCALE ? '#fef08a' : '#ffedd5';
         }
         if (isActive) {
             labelColor = isAdv ? '#86efac' : '#ffffff';
             valColor = isAdv ? '#4ade80' : '#facc15';
-            if (isAdv) advText = '<tspan font-size="8.5" font-weight="900" fill="#4ade80">有利</tspan>';
         }
 
         if (showFlame) {
-            const mFs = 10.5;
-            const vFs = 10;
-            const numW = String(p.val).length * vFs * 0.58;
-            const labelW = mFs * (isActive && isAdv ? 2.5 : 1.05);
+            const numW = String(p.val).length * valFontSize * 0.58;
+            const labelW = mainFontSize * 0.95;
             let flameX = lx;
             if (anchor === 'start') {
                 flameX = lx + labelW + numW * 0.5;
@@ -5537,15 +5536,16 @@ function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
             }
             let flameY = ly;
             if (baseline === 'auto') {
-                flameY = ly - mFs * 0.42;
+                flameY = ly - mainFontSize * 0.42;
             } else if (baseline === 'hanging') {
-                flameY = ly + mFs * 0.48;
+                flameY = ly + mainFontSize * 0.48;
             }
-            labelsSvg += `<text x="${flameX.toFixed(1)}" y="${flameY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13.5" opacity="0.78" pointer-events="none">🔥</text>\n`;
+            const flameSize = (valFontSize * 1.35).toFixed(1);
+            labelsSvg += `<text x="${flameX.toFixed(1)}" y="${flameY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${flameSize}" opacity="0.78" pointer-events="none">🔥</text>\n`;
         }
 
-        const numStrokeAttr = showFlame ? ' stroke="rgba(127, 29, 29, 0.92)" stroke-width="2" paint-order="stroke"' : '';
-        labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="10.5" font-weight="800" fill="${labelColor}">${p.label}${advText}<tspan font-size="10" font-weight="900" fill="${valColor}"${numStrokeAttr}> ${p.val}</tspan></text>\n`;
+        const numStrokeAttr = showFlame ? ' stroke="rgba(127, 29, 29, 0.92)" stroke-width="2.4" paint-order="stroke"' : '';
+        labelsSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-size="${mainFontSize}" font-weight="800" fill="${labelColor}">${p.label}<tspan font-size="${valFontSize}" font-weight="900" fill="${valColor}"${numStrokeAttr}>${p.val}</tspan></text>\n`;
     });
 
     const svg = `
@@ -6273,7 +6273,16 @@ function updateUI() {
                     cleanTitle = cleanTitle.substring(`${pGrade}年 `.length);
                 }
             }
-            setFighterSubtitleText(playerTitleBadge, cleanTitle);
+            const pStyleTag = pData.styleTag ? pData.styleTag.replace(/[（\(）\)]/g, '').trim() : '';
+            let pSubtitle = '';
+            if (cleanTitle && pStyleTag) {
+                pSubtitle = `${cleanTitle}（${pStyleTag}）`;
+            } else if (cleanTitle) {
+                pSubtitle = cleanTitle;
+            } else if (pStyleTag) {
+                pSubtitle = pStyleTag;
+            }
+            setFighterSubtitleText(playerTitleBadge, pSubtitle);
         }
     } else {
         if (playerSchoolText) {

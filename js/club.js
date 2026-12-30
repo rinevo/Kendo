@@ -1527,7 +1527,7 @@
     ];
 
     // 部員の才能限界値の自動算出
-    function generateTalentCaps(archetype, isPlayer = false, isClubDual = false) {
+    function generateTalentCaps(archetype, isPlayer = false, isClubDual = false, talentTier = 'normal') {
         let baseStr = 58 + Math.floor(Math.random() * 8);
         let baseAgi = 58 + Math.floor(Math.random() * 8);
         let baseSpi = 58 + Math.floor(Math.random() * 8);
@@ -1588,6 +1588,19 @@
             baseTsuki = Math.max(baseTsuki, 68 + Math.floor(Math.random() * 6));
         }
 
+        if (!isClubDual) {
+            const tierCapBonus = talentTier === 'prodigy' ? 16 : (talentTier === 'elite' ? 8 : 0);
+            if (tierCapBonus > 0) {
+                baseStr += tierCapBonus;
+                baseAgi += tierCapBonus;
+                baseSpi += tierCapBonus;
+                baseMen += tierCapBonus;
+                baseKote += tierCapBonus;
+                baseDo += tierCapBonus;
+                baseTsuki += tierCapBonus;
+            }
+        }
+
         if (isClubDual) {
             baseStr = Math.min(baseStr, 48 + Math.floor(Math.random() * 6));
             baseAgi = Math.min(baseAgi, 48 + Math.floor(Math.random() * 6));
@@ -1598,15 +1611,16 @@
             baseTsuki = Math.min(baseTsuki, 45 + Math.floor(Math.random() * 6));
         }
 
+        const capCeiling = talentTier === 'prodigy' ? 99 : (talentTier === 'elite' ? 95 : 90);
         return {
-            str: Math.min(90, Math.max(40, baseStr)),
-            agi: Math.min(90, Math.max(40, baseAgi)),
-            spi: Math.min(90, Math.max(40, baseSpi)),
+            str: Math.min(capCeiling, Math.max(40, baseStr)),
+            agi: Math.min(capCeiling, Math.max(40, baseAgi)),
+            spi: Math.min(capCeiling, Math.max(40, baseSpi)),
             skills: {
-                men: Math.min(90, Math.max(40, baseMen)),
-                kote: Math.min(90, Math.max(40, baseKote)),
-                do: Math.min(90, Math.max(40, baseDo)),
-                tsuki: Math.min(90, Math.max(38, baseTsuki)),
+                men: Math.min(capCeiling, Math.max(40, baseMen)),
+                kote: Math.min(capCeiling, Math.max(40, baseKote)),
+                do: Math.min(capCeiling, Math.max(40, baseDo)),
+                tsuki: Math.min(capCeiling, Math.max(38, baseTsuki)),
             }
         };
     }
@@ -1824,7 +1838,7 @@
     }
 
     // 部員のパラメータ別隠し成長率の生成（各パラメータ50%〜150%の範囲で個性を付与）
-    function generateGrowthRates(archetype, isPlayer = false, isClubDual = false, dualTemplate = null) {
+    function generateGrowthRates(archetype, isPlayer = false, isClubDual = false, dualTemplate = null, talentTier = 'normal') {
         const stats = ['str', 'agi', 'spi', 'men', 'kote', 'do', 'tsuki'];
         const rates = {};
 
@@ -1873,8 +1887,14 @@
                 base += 0.18 + Math.random() * 0.18;
             }
 
+            if (talentTier === 'prodigy') {
+                base += 0.22;
+            } else if (talentTier === 'elite') {
+                base += 0.10;
+            }
+
             if (isPlayer) {
-                // 主将：安定・高水準（0.98〜1.38）
+                // 主将：安定・高水準（0.98〜1.50）
                 base = Math.max(0.98, base + 0.08);
             }
 
@@ -1894,32 +1914,61 @@
 
     function createMember(name, grade, isPlayer = false, chosenArchetype = null) {
         const archetype = chosenArchetype || getRandomItem(MEMBER_ARCHETYPES);
+        // 他校と同一確率（標準72%・秀才22%・天才6%）で素質区分を抽選
+        const tierRoll = Math.random();
+        const talentTier = tierRoll < 0.06 ? 'prodigy' : (tierRoll < 0.28 ? 'elite' : 'normal');
 
         const stance = archetype.stance || 'chudan';
         const sMod = archetype.statMod || {};
         const skMod = archetype.skillMod || {};
 
-        const baseHp = grade === 1
-            ? Math.min(3, Math.max(1, 1 + (sMod.hp || 0) + Math.floor(Math.random() * 2)))
-            : Math.min(8, Math.max(3, 4 + (grade >= 2 ? 1 : 0) + (sMod.hp || 0) + (Math.random() < 0.3 ? 1 : 0)));
-        const baseStr = Math.max(4, 8 + grade * 2 + (sMod.str || 0) + Math.floor(Math.random() * 3));
-        const baseAgi = Math.max(4, 8 + grade * 2 + (sMod.agi || 0) + Math.floor(Math.random() * 3));
-        const baseSpi = Math.max(4, 8 + grade * 2 + (sMod.spi || 0) + Math.floor(Math.random() * 3));
+        let baseHp;
+        if (grade === 1) {
+            if (talentTier === 'prodigy') {
+                baseHp = Math.min(4, Math.max(3, 3 + (sMod.hp || 0) + (Math.random() < 0.45 ? 1 : 0)));
+            } else if (talentTier === 'elite') {
+                baseHp = Math.min(3, Math.max(2, 2 + (sMod.hp || 0) + (Math.random() < 0.35 ? 1 : 0)));
+            } else {
+                baseHp = Math.min(3, Math.max(1, 1 + (sMod.hp || 0) + Math.floor(Math.random() * 2)));
+            }
+        } else {
+            baseHp = Math.min(8, Math.max(3, 4 + (grade >= 2 ? 1 : 0) + (sMod.hp || 0) + (Math.random() < 0.3 ? 1 : 0)));
+        }
+
+        const tierStatBonus = talentTier === 'prodigy'
+            ? () => 10 + Math.floor(Math.random() * 6)   // +10〜+15（即戦力・全国中学クラス）
+            : (talentTier === 'elite'
+                ? () => 5 + Math.floor(Math.random() * 5) // +5〜+9（中学県上位・有望株）
+                : () => Math.floor(Math.random() * 5));   // +0〜+4（標準・従来より自然な幅）
+        const tierSkillBonus = talentTier === 'prodigy'
+            ? () => 9 + Math.floor(Math.random() * 6)     // +9〜+14
+            : (talentTier === 'elite'
+                ? () => 4 + Math.floor(Math.random() * 5) // +4〜+8
+                : () => Math.floor(Math.random() * 4));   // +0〜+3
+
+        const baseStr = Math.min(STAT_HARD_MAX, Math.max(4, 8 + grade * 2 + (sMod.str || 0) + tierStatBonus()));
+        const baseAgi = Math.min(STAT_HARD_MAX, Math.max(4, 8 + grade * 2 + (sMod.agi || 0) + tierStatBonus()));
+        const baseSpi = Math.min(STAT_HARD_MAX, Math.max(4, 8 + grade * 2 + (sMod.spi || 0) + tierStatBonus()));
 
         const skills = {
-            men: Math.max(3, 7 + grade * 2 + (skMod.men || 0) + Math.floor(Math.random() * 2)),
-            kote: Math.max(3, 7 + grade * 2 + (skMod.kote || 0) + Math.floor(Math.random() * 2)),
-            do: Math.max(3, 7 + grade * 2 + (skMod.do || 0) + Math.floor(Math.random() * 2)),
-            tsuki: Math.max(2, 6 + grade * 2 + (skMod.tsuki || 0) + Math.floor(Math.random() * 2)),
+            men: Math.min(STAT_HARD_MAX, Math.max(3, 7 + grade * 2 + (skMod.men || 0) + tierSkillBonus())),
+            kote: Math.min(STAT_HARD_MAX, Math.max(3, 7 + grade * 2 + (skMod.kote || 0) + tierSkillBonus())),
+            do: Math.min(STAT_HARD_MAX, Math.max(3, 7 + grade * 2 + (skMod.do || 0) + tierSkillBonus())),
+            tsuki: Math.min(STAT_HARD_MAX, Math.max(2, 6 + grade * 2 + (skMod.tsuki || 0) + tierSkillBonus())),
         };
 
+        const tierFlavor = talentTier === 'prodigy'
+            ? '【全国中学大会経験者の逸材】入学早々から主軸級の実力を秘める怪物ルーキー。'
+            : (talentTier === 'elite'
+                ? '【中学県大会上位の有望株】基礎が仕上がった即戦力候補。'
+                : '');
         const desc = isPlayer
-            ? `${grade}年生の頼れる主将（あなた）。部員を率いて日本一を目指す。`
-            : `${grade}年生剣士【${archetype.typeName}】。${archetype.desc}`;
+            ? `${grade}年生の頼れる主将（あなた）。部員を率いて日本一を目指す。${tierFlavor ? ' ' + tierFlavor : ''}`
+            : `${grade}年生剣士【${archetype.typeName}】。${tierFlavor ? tierFlavor + ' ' : ''}${archetype.desc}`;
 
-        const talentCaps = generateTalentCaps(archetype, isPlayer, false);
+        const talentCaps = generateTalentCaps(archetype, isPlayer, false, talentTier);
 
-        const growthRates = generateGrowthRates(archetype, isPlayer, false);
+        const growthRates = generateGrowthRates(archetype, isPlayer, false, null, talentTier);
         const gRateVals = Object.values(growthRates);
         const avgGrowthRate = Math.round((gRateVals.reduce((s, v) => s + v, 0) / gRateVals.length) * 100) / 100;
 
@@ -1930,6 +1979,7 @@
             isPlayer: isPlayer,
             archetypeId: archetype.id,
             archetypeName: archetype.typeName,
+            talentTier: talentTier,
             talentCaps: talentCaps,
             isClubDual: false,
             originalClub: null,
@@ -2934,7 +2984,8 @@
             const recruit = createMember(generateRandomName(), 1, false);
             ClubState.members.push(recruit);
             recruitMembers.push(recruit);
-            newRecruits.push(`${recruit.name}（${recruit.archetypeName || '一般'}）`);
+            const tierTag = recruit.talentTier === 'prodigy' ? '🌟逸材/' : (recruit.talentTier === 'elite' ? '✨有望株/' : '');
+            newRecruits.push(`${recruit.name}（${tierTag}${recruit.archetypeName || '一般'}）`);
         }
 
         // 権利リセット
@@ -4491,7 +4542,7 @@
             pref: ClubState.prefecture,
             isMyClub: true,
             isPlayer: !!part.isPlayer,
-            title: part.isPlayer ? '主将・あなた' : '自校代表',
+            title: part.isPlayer ? '主将' : '自校代表',
             memberRef: m,
             participantRef: part,
             hp: m.maxHealth,
@@ -8473,7 +8524,7 @@
                                         <div class="fighter-school">${ClubState.schoolName} (${ClubState.prefecture})</div>
                                         <div class="fighter-main-name">${escapeHtml(curBout.myMember.name)}</div>
                                         <div class="indiv-meta-inline">
-                                            <span class="fighter-role-tag">${curBout.isPlayerBout ? '主将・あなた' : '自校代表'}</span>
+                                            <span class="fighter-role-tag">${curBout.isPlayerBout ? '主将' : '自校代表'}</span>
                                             <span class="fighter-score-display">${myPts}</span>
                                         </div>
                                         <div class="fighter-fatigue-meta">
@@ -8551,7 +8602,7 @@
                                 </span>
                             </span>
                             <div class="col-fighter-info">
-                                <span class="col-fighter-name"><strong>${bout.myMember.name}</strong>${bout.isPlayerBout ? ' <span class="tag-you">主将・あなた</span>' : ''}</span>
+                                <span class="col-fighter-name"><strong>${bout.myMember.name}</strong>${bout.isPlayerBout ? ' <span class="tag-you">主将</span>' : ''}</span>
                                 <span class="col-fighter-hp-fatigue">体力 ${myEffHp}/${myBaseHp} <span class="fatigue-inline ${myFatigue >= 60 ? 'high' : (Math.round(myFatigue) === 0 ? 'zero' : '')}">(疲労${Math.round(myFatigue)}%)</span></span>
                             </div>
                         </div>
@@ -9282,11 +9333,16 @@
         const year = (data && data.year) || ClubState.year;
 
         const cardsHtml = recruitMembers.map((m) => {
+            const tierClass = m.talentTier === 'prodigy' ? 'is-prodigy' : (m.talentTier === 'elite' ? 'is-elite' : '');
+            const tierBadgeHtml = m.talentTier === 'prodigy'
+                ? '<span class="freshman-tier-badge prodigy">🌟 天才・即戦力</span>'
+                : (m.talentTier === 'elite' ? '<span class="freshman-tier-badge elite">✨ 秀才・有望株</span>' : '');
             return `
-                <div class="freshman-recruit-card">
+                <div class="freshman-recruit-card ${tierClass}">
                     <div class="freshman-card-header">
                         <span class="freshman-name">${escapeHtml(m.name)}</span>
                         <span class="freshman-grade-badge">新1年</span>
+                        ${tierBadgeHtml}
                         <span class="freshman-archetype-badge">【${escapeHtml(m.archetypeName || '一般')}】</span>
                     </div>
                     <div class="freshman-card-desc">${escapeHtml(m.desc || '')}</div>
@@ -10335,7 +10391,8 @@
                     grade: fighterA.grade || 1,
                     schoolName: ClubState.schoolName,
                     prefecture: ClubState.prefecture,
-                    roleTitle: fighterA.isPlayer ? '主将' : `${fighterA.grade || 1}年`,
+                    roleTitle: [fighterA.isPlayer ? '主将' : '', fighterA.isClubDual ? `${fighterA.originalClub || '他部'}助っ人` : (fighterA.archetypeName || '')].filter(Boolean).join('・') || `${fighterA.grade || 1}年`,
+                    styleTag: `${(fighterA.favStance || fighterA.stance) === 'jodan' ? '上段' : (fighterA.favStance || fighterA.stance) === 'waki' ? '下段の構え' : '中段'}の気迫`,
                     baseMaxHealth: fighterA.maxHealth || 6,
                     maxHealth: getEffectiveMaxHealth(fighterA),
                     fatigue: fighterA.fatigue || 0,
@@ -10357,7 +10414,7 @@
                     prefecture: ClubState.prefecture,
                     shortName: fighterB.name,
                     grade: fighterB.grade || 1,
-                    role: fighterB.grade ? `${fighterB.grade}年` : '部員',
+                    role: [fighterB.isPlayer ? '主将' : '', fighterB.isClubDual ? `${fighterB.originalClub || '他部'}助っ人` : (fighterB.archetypeName || '')].filter(Boolean).join('・') || (fighterB.grade ? `${fighterB.grade}年` : '部員'),
                     rank: '',
                     styleTag: `${stance === 'jodan' ? '上段' : stance === 'waki' ? '下段の構え' : '中段'}の気迫`,
                     baseMaxHealth: fighterB.maxHealth || 6,
@@ -11047,7 +11104,8 @@
                     grade: leftMember.grade || 1,
                     schoolName: ClubState.schoolName,
                     prefecture: ClubState.prefecture,
-                    roleTitle: `${leftMember.isPlayer ? '主将・' : ''}${leftRoleLabel}`,
+                    roleTitle: [leftMember.isPlayer ? '主将' : '', leftRoleLabel, leftMember.isClubDual ? `${leftMember.originalClub || '他部'}助っ人` : (leftMember.archetypeName || '')].filter(Boolean).join('・'),
+                    styleTag: `${(leftMember.favStance || leftMember.stance) === 'jodan' ? '上段' : (leftMember.favStance || leftMember.stance) === 'waki' ? '下段の構え' : '中段'}の気迫`,
                     baseMaxHealth: leftMember.maxHealth || 6,
                     maxHealth: getKachinukiEffectiveMaxHealth(leftMember, leftRec.extraFatigue),
                     fatigue: leftTotalFatigue,
@@ -11069,7 +11127,7 @@
                     prefecture: ClubState.prefecture,
                     shortName: rightMember.name,
                     grade: rightMember.grade || 1,
-                    role: `${rightMember.grade || 1}年・${rightRoleLabel}`,
+                    role: [rightMember.isPlayer ? '主将' : '', rightRoleLabel, rightMember.isClubDual ? `${rightMember.originalClub || '他部'}助っ人` : (rightMember.archetypeName || '')].filter(Boolean).join('・'),
                     rank: '',
                     styleTag: `${rightStance === 'jodan' ? '上段' : rightStance === 'waki' ? '下段の構え' : '中段'}の気迫`,
                     baseMaxHealth: rightMember.maxHealth || 6,
@@ -11328,7 +11386,7 @@
                         <div class="k-fighter-role-row">
                             <span class="k-side-badge ${isChampSide ? 'red' : 'white'}">${sideLabel}</span>
                             ${rec.wins > 0 ? `<span class="kachinuki-streak-badge">🔥 ${rec.wins}人抜き中</span>` : ''}
-                            ${m.isPlayer ? '<span class="k-cap-pill">主将・あなた</span>' : ''}
+                            ${m.isPlayer ? '<span class="k-cap-pill">主将</span>' : ''}
                         </div>
                         <div class="k-fighter-main">
                             <div class="student-photo-frame" onclick="window.KendoClub.showMemberHandbook('${m.id}')" title="生徒手帳を見る">
@@ -12568,9 +12626,16 @@
                         grade: playerMember.grade || (playerMember.isPlayer && ClubState.captain ? ClubState.captain.grade : (ClubState.year || 1)),
                         schoolName: ClubState.schoolName,
                         prefecture: ClubState.prefecture,
-                        roleTitle: isIndividual
-                            ? (playerMember.isPlayer ? '主将' : (playerMember.grade ? `${playerMember.grade}年` : ''))
-                            : (playerMember.isPlayer && curBout.posName === '大将' ? '大将（主将）' : curBout.posName),
+                        roleTitle: (() => {
+                            const baseRole = isIndividual
+                                ? (playerMember.isPlayer ? '主将' : '')
+                                : (playerMember.isPlayer && curBout.posName === '大将' ? '大将・主将' : curBout.posName);
+                            const archLabel = playerMember.isClubDual
+                                ? `${playerMember.originalClub || '他部'}助っ人`
+                                : (playerMember.archetypeName || '');
+                            return [baseRole, archLabel].filter(Boolean).join('・') || (playerMember.grade ? `${playerMember.grade}年` : '');
+                        })(),
+                        styleTag: `${(playerMember.favStance || playerMember.stance) === 'jodan' ? '上段' : (playerMember.favStance || playerMember.stance) === 'waki' ? '下段の構え' : '中段'}の気迫`,
                         maxHealth: getEffectiveMaxHealth(playerMember),
                         baseMaxHealth: playerMember.maxHealth || 6,
                         fatigue: playerMember.fatigue || 0,
