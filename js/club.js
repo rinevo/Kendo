@@ -7062,6 +7062,8 @@
                 nextEventText = '8月1週：インターハイ（全国高校総体）個人戦';
             } else if (currentTimeline < 91) {
                 nextEventText = '9月1週：3年生引退 ＆ 新主将指名';
+            } else if (currentTimeline < 104) {
+                nextEventText = '10月4週：合同練習試合（5人制団体戦）';
             } else if (currentTimeline < 123) {
                 nextEventText = '12月3週：選抜地区予選（団体戦 8校トーナメント）';
             } else if (currentTimeline < 154) {
