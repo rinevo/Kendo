@@ -6608,6 +6608,11 @@
         window._kendoDashboardScrollListenerAttached = true;
     }
 
+    let savedMemberGridScrollTop = 0;
+    let savedMemberScrollWrapTop = 0;
+    let savedDashboardInnerScrollTop = 0;
+    let savedTrainingScrollTop = 0;
+
     function renderClubUI() {
         const container = document.getElementById('clubModeView');
         if (!container) return;
@@ -6625,13 +6630,23 @@
             }
         }
 
-        // 既存の部員一覧の横スクロール位置があれば退避保存
-        // ※コンテナが表示状態かつレイアウト済みで、正のスクロール値を持つ場合のみ更新（非表示時やレイアウト未完了による0リセット破壊を防止）
+        // 既存の部員一覧およびダッシュボード内コンテナの縦・横スクロール位置を退避保存
+        const existingScrollWrap = container.querySelector('.club-members-scroll-wrap');
+        if (existingScrollWrap && container.style.display !== 'none' && existingScrollWrap.clientHeight > 0) {
+            savedMemberScrollWrapTop = existingScrollWrap.scrollTop;
+        }
         const existingGrid = container.querySelector('.club-members-grid');
         if (existingGrid && container.style.display !== 'none' && existingGrid.clientWidth > 0) {
-            if (existingGrid.scrollLeft > 0) {
-                ClubState.memberGridScrollLeft = existingGrid.scrollLeft;
-            }
+            ClubState.memberGridScrollLeft = existingGrid.scrollLeft;
+            savedMemberGridScrollTop = existingGrid.scrollTop;
+        }
+        const existingDash = container.querySelector('.club-dashboard');
+        if (existingDash && container.style.display !== 'none' && existingDash.clientHeight > 0) {
+            savedDashboardInnerScrollTop = existingDash.scrollTop;
+        }
+        const existingTrain = container.querySelector('.training-section-wrap');
+        if (existingTrain && container.style.display !== 'none' && existingTrain.clientHeight > 0) {
+            savedTrainingScrollTop = existingTrain.scrollTop;
         }
 
         // 大会中（開会式・スコアボード・結果画面・表彰式）は全体の背景（body）にも大会画像を反映
@@ -7101,7 +7116,7 @@
             return `
                 <div class="member-practice-assign-row">
                     <span class="assign-label">🥋 稽古:</span>
-                    <select class="sel-member-practice" onchange="window.KendoClub.setMemberPractice('${targetMember.id}', this.value)" title="${escapeHtml(targetMember.name)}の個別稽古メニューを変更">
+                    <select class="sel-member-practice" data-member-id="${targetMember.id}" onchange="window.KendoClub.setMemberPractice('${targetMember.id}', this.value)" title="${escapeHtml(targetMember.name)}の個別稽古メニューを変更">
                         <option value="suburi" ${cur === 'suburi' ? 'selected' : ''}>⚔️ 素振り (面・腕力)</option>
                         <option value="basics" ${cur === 'basics' ? 'selected' : ''}>🏃 すり足 (敏捷・小手)</option>
                         <option value="kakari" ${cur === 'kakari' ? 'selected' : ''}>🔥 掛かり (技全般・体)</option>
@@ -7674,22 +7689,41 @@
             </div>
         `;
 
-        // 部員一覧グリッドのスクロール位置を同期および非同期（レイアウト確定後）で確実に復元し、スクロールリスナーを登録
+        // 部員一覧グリッドおよびダッシュボード内コンテナの縦・横スクロール位置を同期・非同期で確実に復元し、リスナー登録
+        const memberScrollWrap = container.querySelector('.club-members-scroll-wrap');
         const memberGrid = container.querySelector('.club-members-grid');
-        if (memberGrid) {
+        const dashEl = container.querySelector('.club-dashboard');
+        const trainEl = container.querySelector('.training-section-wrap');
+        {
             let isRestoringScroll = true;
 
             const applyScrollPos = () => {
-                if (!memberGrid) return;
-                const maxScroll = Math.max(0, memberGrid.scrollWidth - memberGrid.clientWidth);
-                if (ClubState.memberGridScrollLeft === null || ClubState.memberGridScrollLeft === undefined || ClubState.memberGridScrollLeft < 0) {
-                    // 初期状態（-1）は大将・出場オーダーが見える右端へスクロール
-                    memberGrid.scrollLeft = memberGrid.scrollWidth;
-                    ClubState.memberGridScrollLeft = memberGrid.scrollLeft;
-                } else {
-                    // 記憶されたスクロール位置を復元（レイアウト幅に応じた上限クランプ）
-                    const targetLeft = Math.min(ClubState.memberGridScrollLeft, maxScroll > 0 ? maxScroll : ClubState.memberGridScrollLeft);
-                    memberGrid.scrollLeft = targetLeft;
+                if (memberScrollWrap && savedMemberScrollWrapTop > 0) {
+                    const maxWrapY = Math.max(0, memberScrollWrap.scrollHeight - memberScrollWrap.clientHeight);
+                    memberScrollWrap.scrollTop = Math.min(savedMemberScrollWrapTop, maxWrapY > 0 ? maxWrapY : savedMemberScrollWrapTop);
+                }
+                if (memberGrid) {
+                    const maxScrollX = Math.max(0, memberGrid.scrollWidth - memberGrid.clientWidth);
+                    if (ClubState.memberGridScrollLeft === null || ClubState.memberGridScrollLeft === undefined || ClubState.memberGridScrollLeft < 0) {
+                        // 初期状態（-1）は大将・出場オーダーが見える右端へスクロール
+                        memberGrid.scrollLeft = memberGrid.scrollWidth;
+                        ClubState.memberGridScrollLeft = memberGrid.scrollLeft;
+                    } else {
+                        const targetLeft = Math.min(ClubState.memberGridScrollLeft, maxScrollX > 0 ? maxScrollX : ClubState.memberGridScrollLeft);
+                        memberGrid.scrollLeft = targetLeft;
+                    }
+                    const maxScrollY = Math.max(0, memberGrid.scrollHeight - memberGrid.clientHeight);
+                    if (savedMemberGridScrollTop > 0) {
+                        memberGrid.scrollTop = Math.min(savedMemberGridScrollTop, maxScrollY > 0 ? maxScrollY : savedMemberGridScrollTop);
+                    }
+                }
+                if (dashEl && savedDashboardInnerScrollTop > 0) {
+                    const maxDashY = Math.max(0, dashEl.scrollHeight - dashEl.clientHeight);
+                    dashEl.scrollTop = Math.min(savedDashboardInnerScrollTop, maxDashY > 0 ? maxDashY : savedDashboardInnerScrollTop);
+                }
+                if (trainEl && savedTrainingScrollTop > 0) {
+                    const maxTrainY = Math.max(0, trainEl.scrollHeight - trainEl.clientHeight);
+                    trainEl.scrollTop = Math.min(savedTrainingScrollTop, maxTrainY > 0 ? maxTrainY : savedTrainingScrollTop);
                 }
             };
 
@@ -7712,12 +7746,35 @@
                 }, 60);
             }
 
-            memberGrid.addEventListener('scroll', () => {
-                // 復元処理中や非表示中の意図しない0リセットイベントを無視
-                if (!isRestoringScroll && memberGrid.clientWidth > 0) {
-                    ClubState.memberGridScrollLeft = memberGrid.scrollLeft;
-                }
-            }, { passive: true });
+            if (memberScrollWrap) {
+                memberScrollWrap.addEventListener('scroll', () => {
+                    if (!isRestoringScroll && memberScrollWrap.clientHeight > 0) {
+                        savedMemberScrollWrapTop = memberScrollWrap.scrollTop;
+                    }
+                }, { passive: true });
+            }
+            if (memberGrid) {
+                memberGrid.addEventListener('scroll', () => {
+                    if (!isRestoringScroll && memberGrid.clientWidth > 0) {
+                        ClubState.memberGridScrollLeft = memberGrid.scrollLeft;
+                        savedMemberGridScrollTop = memberGrid.scrollTop;
+                    }
+                }, { passive: true });
+            }
+            if (dashEl) {
+                dashEl.addEventListener('scroll', () => {
+                    if (!isRestoringScroll && dashEl.clientHeight > 0) {
+                        savedDashboardInnerScrollTop = dashEl.scrollTop;
+                    }
+                }, { passive: true });
+            }
+            if (trainEl) {
+                trainEl.addEventListener('scroll', () => {
+                    if (!isRestoringScroll && trainEl.clientHeight > 0) {
+                        savedTrainingScrollTop = trainEl.scrollTop;
+                    }
+                }, { passive: true });
+            }
         }
 
         // モバイル固定ボトムバーを body 直下の #clubMobilePortal にポータル移動
@@ -9396,8 +9453,6 @@
                                 🥋 稽古を開始する（道場へ進む）
                             </button>
                         </div>
-                    </div>
-                </div>
             </div>
         `;
     }
@@ -11917,7 +11972,38 @@
             }
 
             saveClubData();
-            renderClubUI();
+            if (!this.syncMemberPracticeSelectsInPlace()) {
+                renderClubUI();
+            }
+        },
+
+        syncMemberPracticeSelectsInPlace: function () {
+            const selects = document.querySelectorAll('.sel-member-practice[data-member-id]');
+            if (!selects || selects.length === 0) return false;
+            const byId = new Map((ClubState.members || []).map((item) => [item.id, item]));
+            selects.forEach((sel) => {
+                const memId = sel.getAttribute('data-member-id');
+                const mem = byId.get(memId);
+                if (mem) {
+                    const nextVal = mem.assignedPractice || 'suburi';
+                    if (sel.value !== nextVal) {
+                        sel.value = nextVal;
+                    }
+                }
+            });
+            const selA = document.getElementById('selSpecialPartnerA');
+            if (selA && ClubState.selectedSpecialPartnerAId && selA.value !== ClubState.selectedSpecialPartnerAId) {
+                selA.value = ClubState.selectedSpecialPartnerAId;
+            }
+            const selB = document.getElementById('selSpecialTarget');
+            if (selB && ClubState.selectedSpecialTargetId && selB.value !== ClubState.selectedSpecialTargetId) {
+                selB.value = ClubState.selectedSpecialTargetId;
+            }
+            const selQA = document.getElementById('selQuickSpecialPartnerA');
+            if (selQA && ClubState.selectedSpecialPartnerAId && selQA.value !== ClubState.selectedSpecialPartnerAId) {
+                selQA.value = ClubState.selectedSpecialPartnerAId;
+            }
+            return true;
         },
 
         setAllMembersPractice: function (practiceId) {
@@ -11925,7 +12011,9 @@
                 m.assignedPractice = practiceId;
             });
             saveClubData();
-            renderClubUI();
+            if (!this.syncMemberPracticeSelectsInPlace()) {
+                renderClubUI();
+            }
         },
 
         setFatiguedMembersRest: function (threshold = 60) {
@@ -11943,7 +12031,9 @@
                 }
             });
             saveClubData();
-            renderClubUI();
+            if (!this.syncMemberPracticeSelectsInPlace()) {
+                renderClubUI();
+            }
         },
 
         showQuickAssignHelp: function (type) {
