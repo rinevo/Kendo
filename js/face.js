@@ -800,7 +800,7 @@
             const schoolName = member.schoolName || (window.ClubState && window.ClubState.schoolName) || '青雲高等学校';
             const prefecture = member.pref || (window.ClubState && window.ClubState.prefecture) || '東京都';
             const currentYear = new Date().getFullYear();
-            const yearStr = `${currentYear}年度`;
+            const yearStr = member._historyLabel || `${currentYear}年度`;
 
             const stampPrefix = String(schoolName).replace(/高等学校|高校|学園/g, '').slice(0, 2) || '剣道';
             const photoSvg = this.renderSvg(member.face, 110, 146, { withFrame: true, stampText: `${stampPrefix}証` });
@@ -846,6 +846,7 @@
             }
 
             const isIHQual = !!(
+                !member._isHistorySnapshot &&
                 window.ClubState &&
                 window.ClubState.qualifiedForInterhigh &&
                 Array.isArray(window.ClubState.interhighQualifiedMemberIds) &&

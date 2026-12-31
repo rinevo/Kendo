@@ -2824,12 +2824,19 @@
                 ClubState.qualifiedForNational = false;
                 ClubState.lastDistrictRank = '部員不足不出場';
                 ClubState.activityLog.unshift(`⚠️【${ClubState.year}年目 12月3週】部員不足（現在${ClubState.members.length}名/必要5名）のため、${ClubState.prefecture}大会（地区予選）への出場を辞退しました。新入生の勧誘と稽古に励みます。`);
-                ClubState.history.unshift({
-                    year: ClubState.year,
-                    captainName: capName,
-                    districtResult: '部員不足不出場',
-                    nationalResult: '不出場',
-                });
+                const existingHist = ClubState.history.find((h) => h.year === ClubState.year);
+                if (existingHist) {
+                    existingHist.captainName = capName;
+                    existingHist.districtResult = '部員不足不出場';
+                    if (!existingHist.nationalResult) existingHist.nationalResult = '不出場';
+                } else {
+                    ClubState.history.unshift({
+                        year: ClubState.year,
+                        captainName: capName,
+                        districtResult: '部員不足不出場',
+                        nationalResult: '不出場',
+                    });
+                }
             } else {
                 ClubState.activityLog.unshift(`🔥【${ClubState.year}年目 12月3週】${ClubState.prefecture}大会（選抜地区予選）の決戦週です！上部の【出陣ボタン】より優勝を目指して出陣しましょう！`);
             }
@@ -8296,6 +8303,41 @@
         `;
     }
 
+    // 戦績アーカイブ用の軽量な部員スナップショットを生成（生徒手帳モーダル表示用）
+    function createHistoryMemberSnapshot(member, extra = {}) {
+        if (!member) return null;
+        return {
+            id: member.id,
+            name: member.name,
+            fullName: member.fullName || null,
+            grade: member.grade || 1,
+            isPlayer: !!member.isPlayer,
+            isClubDual: !!member.isClubDual,
+            originalClub: member.originalClub || null,
+            archetypeName: member.archetypeName || null,
+            schoolName: ClubState.schoolName,
+            pref: ClubState.prefecture,
+            maxHealth: member.maxHealth || member.hp || 5,
+            fatigue: 0,
+            str: member.str || 10,
+            agi: member.agi || 10,
+            spi: member.spi || 10,
+            skills: {
+                men: (member.skills && member.skills.men) || 10,
+                kote: (member.skills && member.skills.kote) || 10,
+                do: (member.skills && member.skills.do) || 10,
+                tsuki: (member.skills && member.skills.tsuki) || 10,
+            },
+            specialTechnique: member.specialTechnique || null,
+            favStance: member.favStance || 'chudan',
+            desc: member.desc || member.shortDesc || '',
+            careerHighlights: Array.isArray(member.careerHighlights) ? member.careerHighlights.slice() : [],
+            face: member.face ? JSON.parse(JSON.stringify(member.face)) : null,
+            _isHistorySnapshot: true,
+            _historyLabel: extra.historyLabel || '',
+        };
+    }
+
     // 歴代戦績画面（トロフィールーム）
     function renderHistoryScreen(container) {
         const dStats = ClubState.stats.district || { win: 0, runnerUp: 0, best4: 0, best8: 0, total: 0 };
@@ -8303,20 +8345,89 @@
         const ihDStats = ClubState.stats.interhighDistrict || { win: 0, runnerUp: 0, best4: 0, best8: 0, total: 0 };
         const ihNStats = ClubState.stats.interhighNational || { win: 0, runnerUp: 0, best4: 0, best8: 0, total: 0 };
 
+        const INDIV_RANK_ORDER = {
+            '優勝': 100,
+            '準優勝': 80,
+            'ベスト4': 60,
+            'ベスト8': 40,
+            '2回戦敗退': 20,
+            '初戦敗退': 10,
+            '1回戦敗退': 10,
+        };
+
+        const renderIndivRosterHtml = (year, rosterKey, roster) => {
+            if (!Array.isArray(roster) || roster.length === 0) return '';
+            const sortedItems = roster
+                .map((entry, idx) => ({ entry, idx }))
+                .sort((a, b) => (INDIV_RANK_ORDER[b.entry.rank] || 0) - (INDIV_RANK_ORDER[a.entry.rank] || 0));
+
+            const items = sortedItems.map(({ entry, idx }) => {
+                const isWinner = entry.rank === '優勝';
+                const rankBadge = entry.rank
+                    ? `<span class="history-indiv-rank ${isWinner ? 'is-win' : ''}">${isWinner ? '🏆 ' : ''}${escapeHtml(entry.rank)}</span>`
+                    : '';
+                const chipClass = `history-member-chip${isWinner ? ' is-winner' : ''}`;
+                const canOpen = !!(entry.snapshot || entry.memberId);
+                if (!canOpen) {
+                    return `<div class="${chipClass} is-static"><span class="history-member-name">${escapeHtml(entry.name)}</span>${rankBadge}</div>`;
+                }
+                return `
+                    <button type="button" class="${chipClass}" title="${escapeHtml(entry.name)}の生徒手帳を見る" onclick="window.KendoClub.showHistoryMemberHandbook(${year}, '${rosterKey}', ${idx})">
+                        <span class="history-member-name">${escapeHtml(entry.name)}</span>${rankBadge}<span class="history-hb-icon">🪪</span>
+                    </button>
+                `;
+            }).join('');
+            return `<div class="history-roster-list">${items}</div>`;
+        };
+
+        const renderTeamRosterHtml = (year, rosterKey, roster) => {
+            if (!Array.isArray(roster) || roster.length === 0) return '';
+            const items = roster.map((entry, idx) => {
+                const posLabel = entry.positionLabel || POS_NAMES[entry.positionIdx] || '';
+                const posTag = posLabel ? `<span class="history-pos-tag">${escapeHtml(posLabel)}</span>` : '';
+                const canOpen = !!(entry.snapshot || entry.memberId);
+                if (!canOpen) {
+                    return `<div class="history-member-chip is-static">${posTag}<span class="history-member-name">${escapeHtml(entry.name)}</span></div>`;
+                }
+                return `
+                    <button type="button" class="history-member-chip ${entry.isPlayer ? 'is-captain' : ''}" title="${escapeHtml(posLabel ? posLabel + ' ' : '')}${escapeHtml(entry.name)}の生徒手帳を見る" onclick="window.KendoClub.showHistoryMemberHandbook(${year}, '${rosterKey}', ${idx})">
+                        ${posTag}<span class="history-member-name">${escapeHtml(entry.name)}</span><span class="history-hb-icon">🪪</span>
+                    </button>
+                `;
+            }).join('');
+            return `<div class="history-roster-list">${items}</div>`;
+        };
+
         const historyRows = ClubState.history.map((h) => {
             const ihDist = h.interhighDistrictResult || '不出場';
             const ihNat = h.interhighNationalResult || '不出場';
             const dist = h.districtResult || '不出場';
             const nat = h.nationalResult || '不出場';
 
+            const captainCellHtml = h.captainSnapshot
+                ? `<button type="button" class="history-member-chip is-captain" title="${escapeHtml(h.captainName)}の生徒手帳を見る" onclick="window.KendoClub.showHistoryMemberHandbook(${h.year}, 'captain', 0)"><span class="history-member-name">${escapeHtml(h.captainName)}</span><span class="history-hb-icon">🪪</span></button>`
+                : escapeHtml(h.captainName);
+
             return `
                 <tr>
-                    <td>${h.year}年目</td>
-                    <td>${h.captainName}</td>
-                    <td class="${ihDist === '優勝' ? 'text-gold' : (ihDist === '準優勝' ? 'text-blue' : '')}">${ihDist}</td>
-                    <td class="${ihNat === '優勝' ? 'text-crown' : (ihNat === '準優勝' ? 'text-gold' : '')}">${ihNat}</td>
-                    <td class="${dist === '優勝' ? 'text-gold' : ''}">${dist}</td>
-                    <td class="${nat === '優勝' ? 'text-crown' : ''}">${nat}</td>
+                    <td class="history-year-cell">${h.year}年目</td>
+                    <td class="history-captain-cell">${captainCellHtml}</td>
+                    <td>
+                        <div class="history-result-label ${ihDist === '優勝' ? 'text-gold' : (ihDist === '準優勝' ? 'text-blue' : '')}">${escapeHtml(ihDist)}</div>
+                        ${renderIndivRosterHtml(h.year, 'interhighDistrictRoster', h.interhighDistrictRoster)}
+                    </td>
+                    <td>
+                        <div class="history-result-label ${ihNat === '優勝' ? 'text-crown' : (ihNat === '準優勝' ? 'text-gold' : '')}">${escapeHtml(ihNat)}</div>
+                        ${renderIndivRosterHtml(h.year, 'interhighNationalRoster', h.interhighNationalRoster)}
+                    </td>
+                    <td>
+                        <div class="history-result-label ${dist === '優勝' ? 'text-gold' : ''}">${escapeHtml(dist)}</div>
+                        ${renderTeamRosterHtml(h.year, 'districtRoster', h.districtRoster)}
+                    </td>
+                    <td>
+                        <div class="history-result-label ${nat === '優勝' ? 'text-crown' : ''}">${escapeHtml(nat)}</div>
+                        ${renderTeamRosterHtml(h.year, 'nationalRoster', h.nationalRoster)}
+                    </td>
                 </tr>
             `;
         }).join('');
@@ -11832,6 +11943,31 @@
             }
         },
 
+        showHistoryMemberHandbook: function (year, rosterKey, index) {
+            if (!Array.isArray(ClubState.history)) return;
+            const entry = ClubState.history.find((h) => h.year === year);
+            if (!entry) return;
+
+            let snapshot = null;
+            let fallbackMemberId = null;
+
+            if (rosterKey === 'captain') {
+                snapshot = entry.captainSnapshot || null;
+            } else {
+                const roster = entry[rosterKey];
+                if (Array.isArray(roster) && roster[index]) {
+                    snapshot = roster[index].snapshot || null;
+                    fallbackMemberId = roster[index].memberId || null;
+                }
+            }
+
+            if (snapshot && window.FaceGenerator && typeof window.FaceGenerator.showHandbookModal === 'function') {
+                window.FaceGenerator.showHandbookModal(snapshot);
+            } else if (fallbackMemberId) {
+                window.KendoClub.showMemberHandbook(fallbackMemberId);
+            }
+        },
+
         getMemberCombatPower: getMemberCombatPower,
         getEffectiveMaxHealth: getEffectiveMaxHealth,
 
@@ -13138,6 +13274,57 @@
             growthResults.forEach((res) => {
                 ClubState.activityLog.unshift(`📈【大会戦績成長】${res.summary}`);
             });
+
+            // 戦績アーカイブへ出場選手スナップショットを保存（大会戦績バッジ・成長反映後の状態）
+            if (captain) {
+                curHistory.captainSnapshot = createHistoryMemberSnapshot(captain, {
+                    historyLabel: `${ClubState.year}年目 主将`,
+                });
+            }
+            if (match.isIndividual) {
+                const tourneyShort = match.type === 'interhigh_national' ? '総体全国(個人)' : '総体予選(個人)';
+                const rosterKey = match.type === 'interhigh_national' ? 'interhighNationalRoster' : 'interhighDistrictRoster';
+                const participants = Array.isArray(match.participants) ? match.participants : [];
+                curHistory[rosterKey] = participants.map((p) => {
+                    const realM = getRealClubMember(p);
+                    let mRank = p.achievedRank || rankLabel;
+                    if (isWin && p.isAlive) {
+                        mRank = '優勝';
+                    }
+                    return {
+                        memberId: p.memberId,
+                        name: realM ? realM.name : p.name,
+                        grade: realM ? realM.grade : 1,
+                        isPlayer: !!(realM ? realM.isPlayer : p.isPlayer),
+                        rank: mRank,
+                        snapshot: realM ? createHistoryMemberSnapshot(realM, {
+                            historyLabel: `${ClubState.year}年目 ${tourneyShort} ${mRank}`,
+                        }) : null,
+                    };
+                });
+            } else {
+                const tourneyShort = match.type === 'national' ? '全国選抜(団体)' : '選抜予選(団体)';
+                const rosterKey = match.type === 'national' ? 'nationalRoster' : 'districtRoster';
+                const teamRoster = [];
+                for (let i = 0; i < 5; i++) {
+                    const memberId = ClubState.order[i];
+                    const realM = ClubState.members.find((m) => m.id === memberId);
+                    if (!realM) continue;
+                    const posLabel = POS_NAMES[i] || '';
+                    teamRoster.push({
+                        positionIdx: i,
+                        positionLabel: posLabel,
+                        memberId: realM.id,
+                        name: realM.name,
+                        grade: realM.grade || 1,
+                        isPlayer: !!realM.isPlayer,
+                        snapshot: createHistoryMemberSnapshot(realM, {
+                            historyLabel: `${ClubState.year}年目 ${tourneyShort} ${posLabel}`,
+                        }),
+                    });
+                }
+                curHistory[rosterKey] = teamRoster;
+            }
 
             // 表彰式・閉会式セレモニーデータを準備して画面遷移
             const ceremonyData = prepareCeremonyResultData(match, rankLabel, growthResults);
