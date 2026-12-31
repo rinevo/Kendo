@@ -2312,6 +2312,9 @@
                     if (!m.assignedPractice) {
                         m.assignedPractice = 'suburi';
                     }
+                    if (!Array.isArray(m.careerHighlights)) {
+                        m.careerHighlights = [];
+                    }
                     if (!m.face || !m.face.skin) {
                         if (window.FaceGenerator) {
                             m.face = window.FaceGenerator.generateFace({
@@ -4158,6 +4161,54 @@
         if (!m.careerHighlights.includes(text)) {
             m.careerHighlights.unshift(text);
             if (m.careerHighlights.length > 4) m.careerHighlights.length = 4;
+        }
+    }
+
+    // 自校選手の戦歴ハイライトを記録（重複防止・最大6件）
+    function recordMyClubMemberHighlight(memberId, text) {
+        if (!memberId || !text) return;
+        const m = (ClubState.members || []).find((item) => item.id === memberId);
+        if (!m) return;
+        if (!Array.isArray(m.careerHighlights)) m.careerHighlights = [];
+        if (!m.careerHighlights.includes(text)) {
+            m.careerHighlights.unshift(text);
+            if (m.careerHighlights.length > 6) m.careerHighlights.length = 6;
+        }
+    }
+
+    // 大会終了時に自校出場選手の大会成績を careerHighlights へ記録
+    function recordTournamentMyClubHighlights(match, rankLabel) {
+        if (!match) return;
+        const isWin = rankLabel === '優勝';
+
+        if (match.isIndividual) {
+            const isNat = match.type === 'interhigh_national';
+            const labelPrefix = isNat ? 'IH全国' : '県個人';
+            const participants = Array.isArray(match.participants) ? match.participants : [];
+            participants.forEach((p) => {
+                const m = (ClubState.members || []).find((item) => item.id === p.memberId);
+                if (!m) return;
+                const pRank = (p.isAlive && isWin) ? '優勝' : (p.achievedRank || rankLabel || '出場');
+                let suffix = '出場';
+                if (pRank === '優勝' || pRank === '準優勝' || pRank === 'ベスト4' || pRank === 'ベスト8') {
+                    suffix = pRank;
+                } else if (!isNat && pRank === '2回戦敗退') {
+                    suffix = 'ベスト8';
+                }
+                recordMyClubMemberHighlight(m.id, `${m.grade || 1}年 ${labelPrefix}${suffix}`);
+            });
+        } else {
+            const isNat = match.type === 'national';
+            const labelPrefix = isNat ? '全国選抜' : '地区団体';
+            const suffix = (rankLabel === '優勝' || rankLabel === '準優勝' || rankLabel === 'ベスト4' || rankLabel === 'ベスト8')
+                ? rankLabel
+                : '出場';
+            const orderIds = Array.isArray(ClubState.order) ? ClubState.order : [];
+            orderIds.forEach((id) => {
+                const m = (ClubState.members || []).find((item) => item.id === id);
+                if (!m) return;
+                recordMyClubMemberHighlight(m.id, `${m.grade || 1}年 ${labelPrefix}${suffix}`);
+            });
         }
     }
 
@@ -8061,7 +8112,7 @@
             const techData = getSpecialTechniqueData(m.specialTechnique);
             const techName = techData ? techData.name : '基本面';
             const highlightsHtml = (Array.isArray(m.careerHighlights) && m.careerHighlights.length > 0)
-                ? `<div class="rd-highlights">${m.careerHighlights.slice(0, 2).map((h) => `<span class="rd-hl-badge">🏅 ${escapeHtml(h)}</span>`).join('')}</div>`
+                ? `<div class="rd-highlights">${m.careerHighlights.slice(0, 3).map((h) => `<span class="rd-hl-badge">🏅 ${escapeHtml(h)}</span>`).join('')}</div>`
                 : '';
             const myClubMemberBadge = m.isPlayer
                 ? '<span class="rd-my-badge captain">👑 主将</span>'
@@ -12942,11 +12993,12 @@
             const match = ClubState.currentMatchData;
             if (!match) return;
 
-            // 大会上位に進出した他校選手・学校の戦歴を記録
-            recordTournamentRivalHighlights(match);
-
             const isWin = rank === 'win';
             const rankLabel = isWin ? '優勝' : rank;
+
+            // 大会上位に進出した他校選手・学校および自校出場選手の戦歴を記録
+            recordTournamentRivalHighlights(match);
+            recordTournamentMyClubHighlights(match, rankLabel);
             const captain = ClubState.members.find((m) => m.isPlayer) || ClubState.members[0];
             const capName = captain ? captain.name : '主将';
 
