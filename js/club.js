@@ -4047,6 +4047,16 @@
                     school.achievements.bestIhNationalRank = school.achievements.ihNationalWins > 0 ? 'win' : null;
                 }
             }
+            if (!Array.isArray(school.history)) school.history = [];
+            if (!school.headToHead || typeof school.headToHead !== 'object') {
+                school.headToHead = { teamWin: 0, teamLose: 0, teamDraw: 0, indivWin: 0, indivLose: 0 };
+            } else {
+                school.headToHead.teamWin = Number(school.headToHead.teamWin) || 0;
+                school.headToHead.teamLose = Number(school.headToHead.teamLose) || 0;
+                school.headToHead.teamDraw = Number(school.headToHead.teamDraw) || 0;
+                school.headToHead.indivWin = Number(school.headToHead.indivWin) || 0;
+                school.headToHead.indivLose = Number(school.headToHead.indivLose) || 0;
+            }
             if (!Array.isArray(school.members)) school.members = [];
             school.members.forEach((m) => {
                 m.schoolId = school.id;
@@ -4070,6 +4080,8 @@
             pref: school.pref,
             isLocal: !!school.isLocal,
             achievements: school.achievements || { districtWins: 0, nationalWins: 0, ihNationalWins: 0 },
+            history: Array.isArray(school.history) ? school.history.slice(0, 20) : [],
+            headToHead: school.headToHead || { teamWin: 0, teamLose: 0, teamDraw: 0, indivWin: 0, indivLose: 0 },
             members: (school.members || []).map((m) => {
                 const { face, ...rest } = m;
                 return rest;
@@ -4253,6 +4265,97 @@
         if (newPri > curPri) {
             school.achievements[field] = rankKey;
         }
+    }
+
+    const RIVAL_HISTORY_RANK_PRIORITY = {
+        '不出場': 0,
+        '出場': 1,
+        '初戦敗退': 1,
+        '2回戦敗退': 2,
+        'ベスト8': 3,
+        'ベスト4': 4,
+        '準優勝': 5,
+        '優勝': 6,
+    };
+
+    // 他校の年度別大会成績を記録（同年度・同大会ではより上位の成績を保持）
+    function recordRivalSchoolYearHistory(schoolId, field, rankText) {
+        if (!schoolId || !field || !rankText || !Array.isArray(ClubState.rivalSchools)) return;
+        const school = ClubState.rivalSchools.find((s) => s.id === schoolId);
+        if (!school) return;
+        if (!Array.isArray(school.history)) school.history = [];
+        let entry = school.history.find((h) => h.year === ClubState.year);
+        if (!entry) {
+            entry = {
+                year: ClubState.year,
+                interhighDistrictResult: '不出場',
+                interhighNationalResult: '不出場',
+                districtResult: '不出場',
+                nationalResult: '不出場',
+            };
+            school.history.unshift(entry);
+            if (school.history.length > 20) school.history.length = 20;
+        }
+        const curPri = RIVAL_HISTORY_RANK_PRIORITY[entry[field]] || 0;
+        const newPri = RIVAL_HISTORY_RANK_PRIORITY[rankText] || 0;
+        if (newPri > curPri) {
+            entry[field] = rankText;
+        }
+    }
+
+    // 自校との直接対戦成績を記録（outcome は自校から見た 'win' | 'lose' | 'draw'）
+    function recordRivalSchoolHeadToHead(schoolId, category, outcome) {
+        if (!schoolId || !Array.isArray(ClubState.rivalSchools)) return;
+        const school = ClubState.rivalSchools.find((s) => s.id === schoolId);
+        if (!school) return;
+        if (!school.headToHead || typeof school.headToHead !== 'object') {
+            school.headToHead = { teamWin: 0, teamLose: 0, teamDraw: 0, indivWin: 0, indivLose: 0 };
+        }
+        if (category === 'team') {
+            if (outcome === 'win') school.headToHead.teamWin = (school.headToHead.teamWin || 0) + 1;
+            else if (outcome === 'lose') school.headToHead.teamLose = (school.headToHead.teamLose || 0) + 1;
+            else if (outcome === 'draw') school.headToHead.teamDraw = (school.headToHead.teamDraw || 0) + 1;
+        } else if (category === 'indiv') {
+            if (outcome === 'win') school.headToHead.indivWin = (school.headToHead.indivWin || 0) + 1;
+            else if (outcome === 'lose') school.headToHead.indivLose = (school.headToHead.indivLose || 0) + 1;
+        }
+    }
+
+    // schoolId または学校名・都道府県から他校オブジェクトを検索
+    function findRivalSchool(schoolId, schoolName = '', pref = '') {
+        if (!Array.isArray(ClubState.rivalSchools)) return null;
+        if (schoolId) {
+            const byId = ClubState.rivalSchools.find((s) => s.id === schoolId);
+            if (byId) return byId;
+        }
+        if (schoolName) {
+            return ClubState.rivalSchools.find((s) => s.schoolName === schoolName && (!pref || s.pref === pref)) || null;
+        }
+        return null;
+    }
+
+    // 相手校の主要実績＋自校との対戦成績バッジHTML生成
+    function renderOpponentRecordBadgesHtml(school, compact = false) {
+        if (!school) return '';
+        const ach = school.achievements || {};
+        const natTeamRank = ach.bestNationalTeamRank || (ach.nationalWins > 0 ? 'win' : null);
+        const ihNatRank = ach.bestIhNationalRank || (ach.ihNationalWins > 0 ? 'win' : null);
+        const badges = [];
+        if (natTeamRank) badges.push(renderNationalBestRankBadgeHtml(natTeamRank, ach.nationalWins || 0, '全国選抜', false));
+        if (ihNatRank) badges.push(renderNationalBestRankBadgeHtml(ihNatRank, ach.ihNationalWins || 0, 'IH全国', true));
+        if (ach.districtWins > 0) {
+            badges.push(`<span class="rd-trophy-badge" title="地区団体予選 優勝回数">🥇 地区V${ach.districtWins}</span>`);
+        }
+        const h2h = school.headToHead || {};
+        const teamTotal = (h2h.teamWin || 0) + (h2h.teamLose || 0) + (h2h.teamDraw || 0);
+        const indivTotal = (h2h.indivWin || 0) + (h2h.indivLose || 0);
+        if (teamTotal > 0) {
+            badges.push(`<span class="match-h2h-badge" title="自校との公式団体戦 通算成績（自校から見た勝敗）">⚔️ 対自校(団) ${h2h.teamWin || 0}勝${h2h.teamLose || 0}敗</span>`);
+        }
+        if (indivTotal > 0 && (!compact || teamTotal === 0)) {
+            badges.push(`<span class="match-h2h-badge" title="自校との公式個人戦 通算成績（自校から見た勝敗）">🥋 対自校(個) ${h2h.indivWin || 0}勝${h2h.indivLose || 0}敗</span>`);
+        }
+        return badges.filter(Boolean).join('');
     }
 
     // 全国大会最高順位バッジHTML生成ヘルパー
@@ -5567,27 +5670,34 @@
         if (match.isIndividual) {
             const isNat = match.type === 'interhigh_national';
             const labelPrefix = isNat ? 'IH全国' : '県個人';
+            const histField = isNat ? 'interhighNationalResult' : 'interhighDistrictResult';
             const firstRound = rounds[0];
             const qfRound = totalRounds >= 3 ? rounds[totalRounds - 3] : null;
             const semiRound = rounds[totalRounds - 2];
             const finalRound = rounds[totalRounds - 1];
 
-            // 全国出場（1回戦）
-            if (isNat && firstRound && Array.isArray(firstRound.matches)) {
+            // 出場（1回戦）
+            if (firstRound && Array.isArray(firstRound.matches)) {
                 firstRound.matches.forEach((m) => {
                     [m.playerA, m.playerB].forEach((f) => {
                         if (f && !f.isMyClub && f.schoolId) {
-                            updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'participated');
+                            recordRivalSchoolYearHistory(f.schoolId, histField, '出場');
+                            if (isNat) {
+                                updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'participated');
+                            }
                         }
                     });
                 });
             }
             // 準々決勝進出（ベスト8）
-            if (isNat && qfRound && Array.isArray(qfRound.matches)) {
+            if (qfRound && Array.isArray(qfRound.matches)) {
                 qfRound.matches.forEach((m) => {
                     [m.playerA, m.playerB].forEach((f) => {
                         if (f && !f.isMyClub && f.schoolId) {
-                            updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best8');
+                            recordRivalSchoolYearHistory(f.schoolId, histField, 'ベスト8');
+                            if (isNat) {
+                                updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best8');
+                            }
                         }
                     });
                 });
@@ -5598,8 +5708,11 @@
                     [m.playerA, m.playerB].forEach((f) => {
                         if (f && !f.isMyClub && f.rivalMemberId) {
                             recordRivalMemberHighlight(f.rivalMemberId, `${f.grade || 3}年 ${labelPrefix}ベスト4`);
-                            if (isNat && f.schoolId) {
-                                updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best4');
+                            if (f.schoolId) {
+                                recordRivalSchoolYearHistory(f.schoolId, histField, 'ベスト4');
+                                if (isNat) {
+                                    updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', 'best4');
+                                }
                             }
                         }
                     });
@@ -5618,10 +5731,13 @@
                     const isChamp = fm.played && fm.winner === side;
                     const rankText = isChamp ? '優勝' : '準優勝';
                     recordRivalMemberHighlight(f.rivalMemberId, `${f.grade || 3}年 ${labelPrefix}${rankText}`);
-                    if (isNat && f.schoolId) {
-                        updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', isChamp ? 'win' : 'runnerUp');
-                        if (isChamp) {
-                            recordRivalSchoolAchievement(f.schoolId, 'ihNationalWins');
+                    if (f.schoolId) {
+                        recordRivalSchoolYearHistory(f.schoolId, histField, rankText);
+                        if (isNat) {
+                            updateRivalSchoolBestRank(f.schoolId, 'bestIhNationalRank', isChamp ? 'win' : 'runnerUp');
+                            if (isChamp) {
+                                recordRivalSchoolAchievement(f.schoolId, 'ihNationalWins');
+                            }
                         }
                     }
                     if (match.type === 'interhigh_district' && !rivalQualifierId) {
@@ -5635,6 +5751,7 @@
         } else {
             const isNat = match.type === 'national';
             const labelPrefix = isNat ? '全国選抜' : '地区団体';
+            const histField = isNat ? 'nationalResult' : 'districtResult';
             const firstRound = rounds[0];
             const qfRound = totalRounds >= 3 ? rounds[totalRounds - 3] : null;
             const semiRound = rounds[totalRounds - 2];
@@ -5649,22 +5766,28 @@
                 });
             };
 
-            // 全国出場（1回戦）
-            if (isNat && firstRound && Array.isArray(firstRound.matches)) {
+            // 出場（1回戦）
+            if (firstRound && Array.isArray(firstRound.matches)) {
                 firstRound.matches.forEach((m) => {
                     [m.playerA, m.playerB].forEach((t) => {
                         if (t && !t.isMyClub && t.schoolId) {
-                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'participated');
+                            recordRivalSchoolYearHistory(t.schoolId, histField, '出場');
+                            if (isNat) {
+                                updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'participated');
+                            }
                         }
                     });
                 });
             }
             // 準々決勝進出（ベスト8）
-            if (isNat && qfRound && Array.isArray(qfRound.matches)) {
+            if (qfRound && Array.isArray(qfRound.matches)) {
                 qfRound.matches.forEach((m) => {
                     [m.playerA, m.playerB].forEach((t) => {
                         if (t && !t.isMyClub && t.schoolId) {
-                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best8');
+                            recordRivalSchoolYearHistory(t.schoolId, histField, 'ベスト8');
+                            if (isNat) {
+                                updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best8');
+                            }
                         }
                     });
                 });
@@ -5674,8 +5797,11 @@
                 semiRound.matches.forEach((m) => {
                     [m.playerA, m.playerB].forEach((t) => {
                         recordTeamHighlight(t, 'ベスト4');
-                        if (isNat && t && !t.isMyClub && t.schoolId) {
-                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best4');
+                        if (t && !t.isMyClub && t.schoolId) {
+                            recordRivalSchoolYearHistory(t.schoolId, histField, 'ベスト4');
+                            if (isNat) {
+                                updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', 'best4');
+                            }
                         }
                     });
                 });
@@ -5689,9 +5815,13 @@
                 ].forEach(({ t, side }) => {
                     if (!t || t.isMyClub) return;
                     const isChamp = fm.played && fm.winner === side;
-                    recordTeamHighlight(t, isChamp ? '優勝' : '準優勝');
-                    if (isNat && t.schoolId) {
-                        updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', isChamp ? 'win' : 'runnerUp');
+                    const rankText = isChamp ? '優勝' : '準優勝';
+                    recordTeamHighlight(t, rankText);
+                    if (t.schoolId) {
+                        recordRivalSchoolYearHistory(t.schoolId, histField, rankText);
+                        if (isNat) {
+                            updateRivalSchoolBestRank(t.schoolId, 'bestNationalTeamRank', isChamp ? 'win' : 'runnerUp');
+                        }
                     }
                     if (isChamp && t.schoolId) {
                         recordRivalSchoolAchievement(t.schoolId, isNat ? 'nationalWins' : 'districtWins');
@@ -5777,6 +5907,7 @@
             match.activeBouts = {
                 isIndividual: true,
                 roundName: round.roundName,
+                schoolId: bouts.length > 0 && bouts[0].enemyMember ? (bouts[0].enemyMember.schoolId || null) : null,
                 schoolName: bouts.length > 0 ? bouts[0].schoolName : '',
                 pref: bouts.length > 0 ? bouts[0].pref : '',
                 shortDesc: bouts.length > 0 ? (bouts[0].enemyFighter?.title || '') : '',
@@ -5819,6 +5950,7 @@
         match.activeBouts = {
             isIndividual: false,
             roundName: round.roundName,
+            schoolId: round.oppTeam ? (round.oppTeam.schoolId || null) : null,
             schoolName: round.oppTeam.schoolName,
             pref: round.oppTeam.pref,
             shortDesc: round.oppTeam.shortDesc,
@@ -5843,6 +5975,14 @@
         bout.myScore = myScoreArr || [];
         bout.enemyScore = enemyScoreArr || [];
         bout.log = logArr || [];
+
+        if (!bout.isIntraClub && !bout._h2hRecorded && (winnerSide === 'my' || winnerSide === 'enemy')) {
+            const oppSchoolId = (bout.enemyMember && bout.enemyMember.schoolId) || (bout.enemyFighter && bout.enemyFighter.schoolId) || null;
+            if (oppSchoolId) {
+                recordRivalSchoolHeadToHead(oppSchoolId, 'indiv', winnerSide === 'my' ? 'win' : 'lose');
+                bout._h2hRecorded = true;
+            }
+        }
 
         const m = bout.matchNodeRef;
         const curRoundMatches = match.bracket ? match.bracket.rounds[match.currentRoundIdx]?.matches : null;
@@ -6320,6 +6460,15 @@
             if (myPts > oppPts) boutsData.finalResult = 'win';
             else if (oppPts > myPts) boutsData.finalResult = 'lose';
             else boutsData.finalResult = myW >= oppW ? 'win' : 'lose';
+        }
+
+        const curMatch = ClubState.currentMatchData;
+        if (curMatch && curMatch.type !== 'practice_match' && !boutsData._h2hRecorded) {
+            const oppSchoolId = boutsData.schoolId || (boutsData.bouts && boutsData.bouts[0] && boutsData.bouts[0].enemyMember && boutsData.bouts[0].enemyMember.schoolId) || null;
+            if (oppSchoolId) {
+                recordRivalSchoolHeadToHead(oppSchoolId, 'team', boutsData.finalResult === 'win' ? 'win' : 'lose');
+                boutsData._h2hRecorded = true;
+            }
         }
         saveClubData();
     }
@@ -8187,6 +8336,7 @@
                             </div>
                         </div>
                         <div class="rd-school-power-col">
+                            ${!sc.isMyClub ? `<button type="button" class="btn-opp-record btn-rd-record" onclick="event.stopPropagation(); window.KendoClub.openRivalSchoolRecordModal('${escapeHtml(sc.id)}')" title="${escapeHtml(sc.schoolName)}の戦績を見る">📊 戦績</button>` : ''}
                             <div class="rd-team-power-box" title="上位5名の合計戦力（括弧内は1・2年生団体戦力）">
                                 <span class="rd-tp-lbl">チーム戦力</span>
                                 <strong class="rd-tp-val">${teamPower}</strong>
@@ -8720,6 +8870,13 @@
                 const enemyBaseHp = curBout.enemyMember.maxHealth || curBout.enemyMember.hp || 6;
                 const enemyFatigue = curBout.enemyMember.fatigue || 0;
 
+                const oppSchoolObj = !curBout.isIntraClub
+                    ? findRivalSchool(curBout.enemyMember.schoolId || boutsData.schoolId, curBout.enemyMember.schoolName || curBout.schoolName, curBout.enemyMember.pref || curBout.pref)
+                    : null;
+                const oppSchoolRecordIconHtml = oppSchoolObj
+                    ? `<button type="button" class="btn-opp-record-icon" onclick="window.KendoClub.openRivalSchoolRecordModal('${escapeHtml(oppSchoolObj.id)}')" title="${escapeHtml(oppSchoolObj.schoolName)}の戦績を見る">📊</button>`
+                    : '';
+
                 let statusBadge = '<span class="status-fighting pulse">⚔️ 立ち合い前</span>';
                 if (curBout.played) {
                     if (isMyWin) statusBadge = '<span class="badge-win">○ 勝者: ' + curBout.myMember.name + '</span>';
@@ -8768,7 +8925,10 @@
                                         </div>
                                     </div>
                                     <div class="indiv-fighter-details">
-                                        <div class="fighter-school">${escapeHtml(curBout.enemyMember.schoolName || curBout.schoolName || '')} (${escapeHtml(curBout.enemyMember.pref || curBout.pref || '')})</div>
+                                        <div class="fighter-school-row">
+                                            <div class="fighter-school">${escapeHtml(curBout.enemyMember.schoolName || curBout.schoolName || '')} (${escapeHtml(curBout.enemyMember.pref || curBout.pref || '')})</div>
+                                            ${oppSchoolRecordIconHtml}
+                                        </div>
                                         <div class="fighter-main-name">${escapeHtml(curBout.enemyMember.name)}</div>
                                         <div class="indiv-meta-inline">
                                             <span class="fighter-role-tag">${escapeHtml(curBout.enemyMember.title || '個人代表')}</span>
@@ -8868,6 +9028,17 @@
             ? 'board'
             : (ClubState.matchSimMobileTab || 'board');
 
+        const teamOppSchool = !isIndividual
+            ? findRivalSchool(
+                boutsData.schoolId || (boutsData.bouts && boutsData.bouts[0] && boutsData.bouts[0].enemyMember && boutsData.bouts[0].enemyMember.schoolId),
+                boutsData.schoolName,
+                boutsData.pref
+            )
+            : null;
+        const teamOppRecordIconHtml = teamOppSchool
+            ? `<button type="button" class="btn-opp-record-icon" onclick="window.KendoClub.openRivalSchoolRecordModal('${escapeHtml(teamOppSchool.id)}')" title="${escapeHtml(teamOppSchool.schoolName)}の戦績を見る">📊</button>`
+            : '';
+
         container.innerHTML = `
             <div class="match-simulator-view ${tourneyClass} ${isIndividual ? 'individual-mode-sim' : ''} ${hasBracket ? 'has-bracket' : ''}" data-mobile-tab="${activeSimTab}">
                 <div class="match-sim-header">
@@ -8876,7 +9047,7 @@
                         <div class="match-teams-title">
                             <span class="team-red">${ClubState.schoolName} (${ClubState.prefecture})</span>
                             <span class="vs-label">VS</span>
-                            <span class="team-white">${boutsData.schoolName ? `${boutsData.schoolName} (${boutsData.pref})` : 'ライバル選手'}</span>
+                            <span class="team-white">${boutsData.schoolName ? `${boutsData.schoolName} (${boutsData.pref})` : 'ライバル選手'}${teamOppRecordIconHtml}</span>
                         </div>
                     ` : ''}
                 </div>
@@ -13645,6 +13816,133 @@
 
         closeBracketModal: function () {
             const modal = document.getElementById('bracketZoomModal');
+            if (modal) modal.remove();
+        },
+
+        // 📊 相手校（ライバル校）の戦績詳細モーダルを表示
+        openRivalSchoolRecordModal: function (schoolId) {
+            const school = findRivalSchool(schoolId);
+            if (!school) return;
+
+            const existing = document.getElementById('rivalSchoolRecordModal');
+            if (existing) existing.remove();
+
+            const ach = school.achievements || {};
+            const h2h = school.headToHead || { teamWin: 0, teamLose: 0, teamDraw: 0, indivWin: 0, indivLose: 0 };
+            const natTeamRank = ach.bestNationalTeamRank || (ach.nationalWins > 0 ? 'win' : null);
+            const ihNatRank = ach.bestIhNationalRank || (ach.ihNationalWins > 0 ? 'win' : null);
+            const trophyBadges = [
+                renderNationalBestRankBadgeHtml(natTeamRank, ach.nationalWins || 0, '全国選抜', false),
+                renderNationalBestRankBadgeHtml(ihNatRank, ach.ihNationalWins || 0, 'IH全国', true),
+                ach.districtWins > 0 ? `<span class="rd-trophy-badge">🥇 地区団体優勝 ${ach.districtWins}回</span>` : '',
+            ].filter(Boolean).join('');
+
+            const teamPower = Math.round(getRivalSchoolTeamPower(school, false));
+            const members = [...(school.members || [])].sort((a, b) => getMemberCombatPower(b) - getMemberCombatPower(a));
+            const historyList = Array.isArray(school.history) ? school.history : [];
+
+            const historyRowsHtml = historyList.length > 0
+                ? historyList.map((h) => {
+                    const ihD = h.interhighDistrictResult || '不出場';
+                    const ihN = h.interhighNationalResult || '不出場';
+                    const d = h.districtResult || '不出場';
+                    const n = h.nationalResult || '不出場';
+                    return `
+                        <tr>
+                            <td class="history-year-cell">${h.year}年目</td>
+                            <td class="${ihD === '優勝' ? 'text-gold' : (ihD === '準優勝' ? 'text-blue' : '')}">${escapeHtml(ihD)}</td>
+                            <td class="${ihN === '優勝' ? 'text-crown' : (ihN === '準優勝' ? 'text-gold' : '')}">${escapeHtml(ihN)}</td>
+                            <td class="${d === '優勝' ? 'text-gold' : ''}">${escapeHtml(d)}</td>
+                            <td class="${n === '優勝' ? 'text-crown' : ''}">${escapeHtml(n)}</td>
+                        </tr>
+                    `;
+                }).join('')
+                : '<tr><td colspan="5" class="rival-record-empty">年度別の公式大会記録はまだありません（今後の公式大会終了時に自動記録されます）。</td></tr>';
+
+            const membersHtml = members.slice(0, 8).map((m) => {
+                const power = Math.round(getMemberCombatPower(m));
+                const hlHtml = (Array.isArray(m.careerHighlights) && m.careerHighlights.length > 0)
+                    ? `<div class="match-hl-list">${m.careerHighlights.slice(0, 3).map((hl) => `<span class="match-hl-badge">🏅 ${escapeHtml(hl)}</span>`).join('')}</div>`
+                    : '';
+                return `
+                    <button type="button" class="rival-record-member-row" onclick="window.KendoClub.showMemberHandbook('${escapeHtml(m.id)}')" title="${escapeHtml(m.name)}の生徒手帳を見る">
+                        <div class="rival-record-member-main">
+                            <span class="rd-grade-pill g${m.grade}">${m.grade}年</span>
+                            <strong>${escapeHtml(m.name)}</strong>
+                            <span class="rival-record-member-arch">${escapeHtml(m.archetypeName || '剣士')}</span>
+                            <span class="rival-record-member-pwr">戦力 ${power}</span>
+                            <span class="history-hb-icon">🪪</span>
+                        </div>
+                        ${hlHtml}
+                    </button>
+                `;
+            }).join('');
+
+            const teamH2hTotal = (h2h.teamWin || 0) + (h2h.teamLose || 0) + (h2h.teamDraw || 0);
+            const indivH2hTotal = (h2h.indivWin || 0) + (h2h.indivLose || 0);
+
+            const modal = document.createElement('div');
+            modal.id = 'rivalSchoolRecordModal';
+            modal.className = 'info-modal-backdrop rival-record-modal';
+            modal.innerHTML = `
+                <div class="info-modal-card rival-record-card" onclick="event.stopPropagation()">
+                    <div class="info-modal-header">
+                        <h3>📊 ${escapeHtml(school.schoolName)}（${escapeHtml(school.pref)}） 戦績レポート</h3>
+                        <button type="button" class="btn-info-modal-close" onclick="window.KendoClub.closeRivalSchoolRecordModal()">✕</button>
+                    </div>
+                    <div class="rival-record-body">
+                        <div class="rival-record-summary">
+                            <div class="rival-record-meta">
+                                <span>チーム戦力: <strong>${teamPower}</strong></span>
+                                <span>在籍部員: <strong>${members.length}名</strong></span>
+                            </div>
+                            <div class="rival-record-trophies">
+                                ${trophyBadges || '<span class="match-opp-no-record">全国・地区優勝実績はまだありません</span>'}
+                            </div>
+                            <div class="rival-h2h-box">
+                                <span class="rival-h2h-title">⚔️ ${escapeHtml(ClubState.schoolName)}との公式戦 直接対決（自校から見た成績）</span>
+                                <div class="rival-h2h-values">
+                                    <span>団体戦: <strong>${teamH2hTotal > 0 ? `${h2h.teamWin || 0}勝 ${h2h.teamLose || 0}敗${h2h.teamDraw ? ` ${h2h.teamDraw}分` : ''}` : '対戦なし'}</strong></span>
+                                    <span>個人戦: <strong>${indivH2hTotal > 0 ? `${h2h.indivWin || 0}勝 ${h2h.indivLose || 0}敗` : '対戦なし'}</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rival-record-section">
+                            <h4>📜 年度別 公式大会成績</h4>
+                            <div class="history-table-wrap">
+                                <table class="history-table rival-history-table">
+                                    <thead>
+                                        <tr>
+                                            <th>年度</th>
+                                            <th>総体予選(個)</th>
+                                            <th>総体全国(個)</th>
+                                            <th>選抜予選(団)</th>
+                                            <th>全国選抜(団)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${historyRowsHtml}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="rival-record-section">
+                            <h4>🥋 在籍主力選手・主な戦歴（クリックで生徒手帳）</h4>
+                            <div class="rival-record-members">
+                                ${membersHtml || '<div class="rival-record-empty">在籍選手データがありません。</div>'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            modal.addEventListener('click', () => window.KendoClub.closeRivalSchoolRecordModal());
+            document.body.appendChild(modal);
+        },
+
+        closeRivalSchoolRecordModal: function () {
+            const modal = document.getElementById('rivalSchoolRecordModal');
             if (modal) modal.remove();
         },
     };

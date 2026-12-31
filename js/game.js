@@ -6270,10 +6270,13 @@ function updateFighterCardPhotos(isCustomMatch, enemyData) {
             const eKey = `custom_${targetEnemyObj.id || targetEnemyObj.name}_${faceToRender?.seed || ''}`;
             if (eKey !== lastRenderedEnemyPhotoKey || !enemyPhotoWrap.hasChildNodes()) {
                 lastRenderedEnemyPhotoKey = eKey;
+                const enemyLookupId = targetEnemyObj.rivalMemberId || targetEnemyObj.id || eData.rivalMemberId || eData.id || '';
                 const eClickAttr = (isIntraOrSpecial && targetEnemyObj.id)
                     ? `onclick="window.FaceGenerator && window.FaceGenerator.showHandbookModal(window.ClubState && window.ClubState.members ? window.ClubState.members.find(m => m.id === '${targetEnemyObj.id}') || state.customMatch.enemy : state.customMatch.enemy)" style="cursor: pointer;"`
-                    : '';
-                const eTitle = `${targetEnemyObj.name || eData.shortName || '相手選手'}の生徒手帳写真`;
+                    : (enemyLookupId
+                        ? `onclick="if (window.KendoClub && window.KendoClub.showMemberHandbook) { window.KendoClub.showMemberHandbook('${enemyLookupId}'); } else if (window.FaceGenerator && window.FaceGenerator.showHandbookModal) { window.FaceGenerator.showHandbookModal(state.customMatch.enemy); }" style="cursor: pointer;"`
+                        : `onclick="window.FaceGenerator && window.FaceGenerator.showHandbookModal(state.customMatch.enemy)" style="cursor: pointer;"`);
+                const eTitle = `${targetEnemyObj.name || eData.shortName || '相手選手'}の生徒手帳写真（クリックで詳細）`;
                 const eSvg = faceToRender
                     ? window.FaceGenerator.renderSvg(faceToRender, 48, 64, { withFrame: true, schoolName: targetEnemyObj.schoolName || eData.schoolName || '' })
                     : window.FaceGenerator.getMemberFaceSvg(targetEnemyObj, 48, 64, { withFrame: true, schoolName: targetEnemyObj.schoolName || eData.schoolName || '' });
@@ -6461,10 +6464,14 @@ function updateUI() {
         if (eSchool && ePref && !eSchool.includes(ePref)) {
             eSchoolLabel = `${eSchool}（${ePref}）`;
         }
+        const enemySchoolRow = document.getElementById('enemySchoolRow');
         if (enemySchoolText) {
             enemySchoolText.textContent = eSchoolLabel;
             enemySchoolText.title = eSchoolLabel;
             enemySchoolText.style.display = eSchoolLabel ? 'block' : 'none';
+        }
+        if (enemySchoolRow) {
+            enemySchoolRow.style.display = eSchoolLabel ? 'inline-flex' : 'none';
         }
         if (enemyNameText) {
             enemyNameText.textContent = eName;
@@ -6507,7 +6514,32 @@ function updateUI() {
 
             setFighterSubtitleText(enemyTitleBadge, subtitle);
         }
+
+        // 全国制覇モード：学校名横の相手校戦績アイコンボタンを制御
+        const clubState = (window.KendoClub && typeof window.KendoClub.getState === 'function')
+            ? window.KendoClub.getState()
+            : (window.ClubState || null);
+        const activeBoutsRef = clubState && clubState.currentMatchData ? clubState.currentMatchData.activeBouts : null;
+        const curBoutRef = activeBoutsRef && Array.isArray(activeBoutsRef.bouts)
+            ? activeBoutsRef.bouts[activeBoutsRef.currentBoutIndex]
+            : null;
+        const btnEnemySchoolRecord = document.getElementById('btnEnemySchoolRecord');
+        const enemySchoolId = eData.schoolId || (curBoutRef && curBoutRef.enemyMember && curBoutRef.enemyMember.schoolId) || (activeBoutsRef && activeBoutsRef.schoolId) || '';
+        const isIntraClubBout = !!(state.customMatch.isIntraClub || state.customMatch.isSpecialPractice || (curBoutRef && curBoutRef.isIntraClub));
+        if (btnEnemySchoolRecord) {
+            if (!isIntraClubBout && enemySchoolId && window.KendoClub && typeof window.KendoClub.openRivalSchoolRecordModal === 'function') {
+                btnEnemySchoolRecord.style.display = 'inline-flex';
+                btnEnemySchoolRecord.onclick = () => window.KendoClub.openRivalSchoolRecordModal(enemySchoolId);
+            } else {
+                btnEnemySchoolRecord.style.display = 'none';
+                btnEnemySchoolRecord.onclick = null;
+            }
+        }
     } else {
+        const enemySchoolRow = document.getElementById('enemySchoolRow');
+        if (enemySchoolRow) {
+            enemySchoolRow.style.display = 'none';
+        }
         if (enemySchoolText) {
             enemySchoolText.textContent = '';
             enemySchoolText.style.display = 'none';
@@ -6532,6 +6564,11 @@ function updateUI() {
                 subtitle = styleTag;
             }
             setFighterSubtitleText(enemyTitleBadge, subtitle);
+        }
+        const btnEnemySchoolRecord = document.getElementById('btnEnemySchoolRecord');
+        if (btnEnemySchoolRecord) {
+            btnEnemySchoolRecord.style.display = 'none';
+            btnEnemySchoolRecord.onclick = null;
         }
     }
     updateFighterCardPhotos(isCustomMatch, enemyData);
