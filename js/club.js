@@ -4682,8 +4682,8 @@
             id: member.id,
             rivalMemberId: member.id,
             schoolId: sc.id,
-            name: member.surname || String(member.name || '').split(' ')[0],
-            fullName: member.name,
+            name: member.name || member.surname || '',
+            fullName: member.name || member.surname || '',
             schoolName: sc.schoolName,
             pref: sc.pref,
             grade: member.grade || 3,
@@ -4749,8 +4749,8 @@
                 schoolId: school.id,
                 schoolName: school.schoolName,
                 pref: school.pref,
-                name: m.surname || String(m.name || '').split(' ')[0],
-                fullName: m.name,
+                name: m.name || m.surname || '',
+                fullName: m.name || m.surname || '',
                 grade: m.grade || 2,
                 role: `${gradeLabel}・${POS_NAMES[idx]} (${m.archetypeName || '剣士'})`,
                 archetypeId: m.archetypeId,
@@ -4889,12 +4889,14 @@
         skills[favTechStat] = Math.min(99, skills[favTechStat] + favBonus);
 
         const surname = getRandomItem(SURNAMES);
+        const firstname = getRandomItem(FIRSTNAMES);
+        const fullName = `${surname} ${firstname}`;
         const title = arch.title || getRandomItem(FIGHTER_TITLES);
         const roleLabel = `${gradeLabel}・${arch.typeName}`;
 
         return {
-            name: surname,
-            fullName: `${surname}`,
+            name: fullName,
+            fullName: fullName,
             schoolName: schoolName,
             pref: pref,
             grade: grade,
@@ -5574,7 +5576,7 @@
             }
             skills[favTechStat] = Math.min(99, skills[favTechStat] + favBonus);
 
-            const memberName = getRandomItem(SURNAMES);
+            const memberName = `${getRandomItem(SURNAMES)} ${getRandomItem(FIRSTNAMES)}`;
             const memberRole = `${gradeLabel}・${POS_NAMES[i]} (${arch.typeName})`;
 
             // トーナメント勝ち上がり進行（roundStep）に応じた疲労度の初期付与（1勝につき約12〜15%）
@@ -5582,6 +5584,7 @@
 
             members.push({
                 name: memberName,
+                fullName: memberName,
                 grade: grade,
                 role: memberRole,
                 hp: Math.min(9, Math.max(3, baseHp)),
@@ -6717,7 +6720,7 @@
                         <div class="bracket-slot ${isMy ? 'is-my-fighter' : ''} ${isWinner ? 'is-winner' : ''} ${isLoser ? 'is-loser' : ''}">
                             <div class="bracket-slot-fighter">
                                 ${badgeLabel ? `<span class="bracket-tag ${badgeClass}">${badgeLabel}</span>` : ''}
-                                <span class="fighter-name-text ${nameClickAttr ? 'bracket-clickable' : ''}" ${nameClickAttr} title="${escapeHtml(nameTitle)}">${escapeHtml(fighter.name)}</span>
+                                <span class="fighter-name-text ${nameClickAttr ? 'bracket-clickable' : ''}" ${nameClickAttr} title="${escapeHtml(nameTitle)}">${escapeHtml((!bracket.isTeamBracket && fighter.fullName) ? fighter.fullName : fighter.name)}</span>
                                 <span class="fighter-school-text">${escapeHtml(fighter.schoolName)}</span>
                             </div>
                             <div class="bracket-slot-score">${scoreText}</div>
@@ -9577,7 +9580,7 @@
                 if (ClubState.isAutoSpectating) {
                     actionControlHtml = `
                         <div class="bout-control-box auto-spectate-box">
-                            <span class="bout-prompt">👀【${curBout.posName}】${curBout.myMember.name} vs ${curBout.enemyMember.name} — <strong id="autoSpectateCountdown">3秒後</strong>に自動で観戦を開始します…</span>
+                            <span class="bout-prompt">👀【${curBout.posName}】${curBout.myMember.name} vs ${curBout.enemyMember.fullName || curBout.enemyMember.name} — <strong id="autoSpectateCountdown">3秒後</strong>に自動で観戦を開始します…</span>
                             <div class="sim-btn-group">
                                 <button type="button" class="btn-sim-spectate pulse-btn" onclick="window.KendoClub.launchSpectateBoutImmediate()">
                                     ▶️ 今すぐ観戦開始
@@ -9645,7 +9648,7 @@
                 let statusBadge = '<span class="status-fighting pulse">⚔️ 立ち合い前</span>';
                 if (curBout.played) {
                     if (isMyWin) statusBadge = '<span class="badge-win">○ 勝者: ' + curBout.myMember.name + '</span>';
-                    else if (isEnemyWin) statusBadge = '<span class="badge-lose">× 勝者: ' + curBout.enemyMember.name + '</span>';
+                    else if (isEnemyWin) statusBadge = '<span class="badge-lose">× 勝者: ' + (curBout.enemyMember.fullName || curBout.enemyMember.name) + '</span>';
                     else statusBadge = '<span class="badge-draw">▲ 延長</span>';
                 }
 
@@ -9694,7 +9697,7 @@
                                             <div class="fighter-school">${escapeHtml(curBout.enemyMember.schoolName || curBout.schoolName || '')} (${escapeHtml(curBout.enemyMember.pref || curBout.pref || '')})</div>
                                             ${oppSchoolRecordIconHtml}
                                         </div>
-                                        <div class="fighter-main-name">${escapeHtml(curBout.enemyMember.name)}</div>
+                                        <div class="fighter-main-name">${escapeHtml(curBout.enemyMember.fullName || curBout.enemyMember.name)}</div>
                                         <div class="indiv-meta-inline">
                                             <span class="fighter-role-tag">${escapeHtml(curBout.enemyMember.title || '個人代表')}</span>
                                             <span class="fighter-score-display">${oppPts}</span>
@@ -9757,7 +9760,7 @@
                         <div class="col-pts white-pts">${oppPts}</div>
                         <div class="col-fighter white">
                             <div class="col-fighter-info align-right">
-                                <span class="col-fighter-name"><strong>${bout.enemyMember.name}</strong></span>
+                                <span class="col-fighter-name"><strong>${bout.enemyMember.fullName || bout.enemyMember.name}</strong></span>
                                 <span class="col-fighter-hp-fatigue">体力 ${enemyEffHp}/${enemyBaseHp} <span class="fatigue-inline ${enemyFatigue >= 60 ? 'high' : (Math.round(enemyFatigue) === 0 ? 'zero' : '')}">(疲労${Math.round(enemyFatigue)}%)</span></span>
                             </div>
                             <span class="match-row-photo">
@@ -13822,28 +13825,29 @@
                 }
             }
 
+            const enemyDisplayName = enemyMember.fullName || enemyMember.name;
             let enemyPatterns = [];
             if (enemyMember.stance === 'jodan' || enemyMember.favStance === 'jodan') {
                 enemyPatterns = [
-                    { stance: 'jodan', hint: `🔥【上段の構え】${enemyMember.name}は頭上に構え「上段面」を狙っている！`, isDanger: true, weights: { 面: 60, 小手: 25, 胴: 15, 防御: 0, 崩し: 0, 突き: 0 } },
-                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyMember.name}は中段に戻りつつ「面」か「小手」を狙っている…`, isDanger: false, weights: { 面: 45, 小手: 35, 胴: 15, 防御: 5, 崩し: 0, 突き: 0 } },
+                    { stance: 'jodan', hint: `🔥【上段の構え】${enemyDisplayName}は頭上に構え「上段面」を狙っている！`, isDanger: true, weights: { 面: 60, 小手: 25, 胴: 15, 防御: 0, 崩し: 0, 突き: 0 } },
+                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyDisplayName}は中段に戻りつつ「面」か「小手」を狙っている…`, isDanger: false, weights: { 面: 45, 小手: 35, 胴: 15, 防御: 5, 崩し: 0, 突き: 0 } },
                 ];
             } else if (enemyMember.stance === 'waki' || enemyMember.favStance === 'waki') {
                 enemyPatterns = [
-                    { stance: 'waki', hint: `🌊【下段の構え】${enemyMember.name}は竹刀を低く構え「後の先防御」か「抜き胴」を狙っている！`, isDanger: false, weights: { 防御: 50, 胴: 30, 小手: 15, 面: 5, 崩し: 0, 突き: 0 } },
-                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyMember.name}は間合いを測りながら鋭い「小手」を狙う！`, isDanger: false, weights: { 小手: 50, 防御: 25, 面: 15, 胴: 10, 崩し: 0, 突き: 0 } },
+                    { stance: 'waki', hint: `🌊【下段の構え】${enemyDisplayName}は竹刀を低く構え「後の先防御」か「抜き胴」を狙っている！`, isDanger: false, weights: { 防御: 50, 胴: 30, 小手: 15, 面: 5, 崩し: 0, 突き: 0 } },
+                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyDisplayName}は間合いを測りながら鋭い「小手」を狙う！`, isDanger: false, weights: { 小手: 50, 防御: 25, 面: 15, 胴: 10, 崩し: 0, 突き: 0 } },
                 ];
             } else {
                 enemyPatterns = [
-                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyMember.name}は真っ直ぐ「面」か「小手」を狙っている！`, isDanger: false, weights: { 面: 45, 小手: 30, 胴: 15, 防御: 10, 崩し: 0, 突き: 0 } },
-                    { stance: 'chudan', hint: `🛡️【中段の構え】${enemyMember.name}は守りを固めつつ隙を伺っている…`, isDanger: false, weights: { 防御: 40, 面: 30, 小手: 20, 胴: 10, 崩し: 0, 突き: 0 } },
+                    { stance: 'chudan', hint: `⚖️【中段の構え】${enemyDisplayName}は真っ直ぐ「面」か「小手」を狙っている！`, isDanger: false, weights: { 面: 45, 小手: 30, 胴: 15, 防御: 10, 崩し: 0, 突き: 0 } },
+                    { stance: 'chudan', hint: `🛡️【中段の構え】${enemyDisplayName}は守りを固めつつ隙を伺っている…`, isDanger: false, weights: { 防御: 40, 面: 30, 小手: 20, 胴: 10, 崩し: 0, 突き: 0 } },
                 ];
             }
 
             const enemySchool = isIntraClub
                 ? ClubState.schoolName
                 : (curBout.schoolName || boutsData.schoolName || (enemyMember && enemyMember.schoolName) || '');
-            let enemyNameLabel = enemySchool ? `${enemySchool}・${enemyMember.name}` : enemyMember.name;
+            let enemyNameLabel = enemySchool ? `${enemySchool}・${enemyDisplayName}` : enemyDisplayName;
             let enemyIntroQuote = isIntraClub
                 ? `「主将、全力を尽くして一本を狙います！」`
                 : (isIndividual
@@ -13912,7 +13916,7 @@
                         name: enemyNameLabel,
                         schoolName: enemySchool,
                         prefecture: enemyPref,
-                        shortName: enemyMember.name,
+                        shortName: enemyDisplayName,
                         grade: enemyMember.grade || (enemyMember.role && enemyMember.role.match(/([1-3])年/)?.[1]) || (isIndividual ? 3 : 2),
                         role: isIndividual
                             ? (isIntraClub ? (enemyMember.isPlayer ? '主将' : (enemyMember.grade ? `${enemyMember.grade}年` : '')) : (enemyMember.role || (enemyMember.grade ? `${enemyMember.grade}年 個人代表` : '3年 個人代表')))
