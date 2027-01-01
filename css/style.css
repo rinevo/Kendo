@@ -11662,6 +11662,59 @@ button.reset-btn {
     border-color: #7dd3fc;
 }
 
+.match-sim-board-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.round-recovery-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.12));
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    font-size: 0.78rem;
+    color: #d1fae5;
+}
+
+.round-recovery-title {
+    font-weight: 800;
+    color: #6ee7b7;
+    white-space: nowrap;
+}
+
+.round-recovery-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.round-recovery-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(52, 211, 153, 0.28);
+    color: #ecfdf5;
+    white-space: nowrap;
+}
+
+.round-recovery-pill strong {
+    color: #34d399;
+}
+
+.round-recovery-pill small {
+    color: #94a3b8;
+    font-size: 0.72rem;
+}
+
 .tournament-bracket-card .bracket-scroll-wrap {
     flex: 1 1 0;
     min-height: 0;

@@ -3269,6 +3269,11 @@
         return (m.str || 0) + (m.agi || 0) + (m.spi || 0) + skillSum * 0.4;
     }
 
+    // トーナメント勝ち上がり時（試合間インターバル）の選手ごとのランダム疲労回復量（8〜18%）
+    function rollRoundIntervalRecovery() {
+        return 8 + Math.floor(Math.random() * 11);
+    }
+
     // 疲労度を考慮した試合中実効最大HP（四捨五入、最低1保証）
     // 例: 体力8で疲労度13%の場合 -> 8 * (1 - 0.13) = 6.96 -> 四捨五入で 7
     function getEffectiveMaxHealth(m) {
@@ -5370,7 +5375,9 @@
                 const isSlotA = (m.matchIdx % 2 === 0);
                 const winnerFighter = (m.winner === 'playerA') ? pA : pB;
                 const boutFatigue = 12 + Math.floor(Math.random() * 5); // 12〜16%
-                winnerFighter.fatigue = Math.min(100, (winnerFighter.fatigue || 0) + boutFatigue);
+                const intervalHeal = rollRoundIntervalRecovery(); // 試合間インターバル回復 8〜18%
+                const postBoutFatigue = Math.min(100, (winnerFighter.fatigue || 0) + boutFatigue);
+                winnerFighter.fatigue = Math.max(0, postBoutFatigue - intervalHeal);
                 if (isSlotA) {
                     nextRound.matches[nextMatchIdx].playerA = winnerFighter;
                 } else {
@@ -5729,10 +5736,15 @@
     function cloneTeamWithBoutFatigue(teamNode) {
         if (!teamNode) return null;
         if (!teamNode.teamData || !Array.isArray(teamNode.teamData.members)) return teamNode;
-        const nextMembers = teamNode.teamData.members.map((m) => ({
-            ...m,
-            fatigue: Math.min(65, (m.fatigue || 0) + 12 + Math.floor(Math.random() * 4)),
-        }));
+        const nextMembers = teamNode.teamData.members.map((m) => {
+            const boutFatigue = 12 + Math.floor(Math.random() * 4); // 12〜15%
+            const intervalHeal = rollRoundIntervalRecovery(); // 試合間インターバル回復 8〜18%
+            const postBoutFatigue = Math.min(65, (m.fatigue || 0) + boutFatigue);
+            return {
+                ...m,
+                fatigue: Math.max(0, postBoutFatigue - intervalHeal),
+            };
+        });
         return {
             ...teamNode,
             teamData: {
@@ -9783,8 +9795,18 @@
 
         const boutLogs = boutsData.bouts
             .filter((b) => b.played && b.log.length)
-            .map((b) => `<div class="bout-log-item"><strong>【${b.posName}: ${b.myMember.name} vs ${b.enemyMember.name}】</strong><br>${b.log.join('<br>')}</div>`)
+            .map((b) => `<div class="bout-log-item"><strong>【${b.posName}: ${b.myMember.name} vs ${b.enemyMember.fullName || b.enemyMember.name}】</strong><br>${b.log.join('<br>')}</div>`)
             .join('');
+
+        const hasAnyPlayedInRound = boutsData.bouts.some((b) => b.played);
+        const recoveryBannerHtml = (!hasAnyPlayedInRound && Array.isArray(match.lastRoundRecovery) && match.lastRoundRecovery.length > 0)
+            ? `<div class="round-recovery-banner">
+                    <span class="round-recovery-title">💧 試合間インターバル回復</span>
+                    <div class="round-recovery-items">
+                        ${match.lastRoundRecovery.map((r) => `<span class="round-recovery-pill">${escapeHtml(r.name)} <strong>-${r.healed}%</strong> <small>(${r.before}%→${r.after}%)</small></span>`).join('')}
+                    </div>
+               </div>`
+            : '';
 
         let tourneyClass = 'bg-district';
         if (match.type === 'national' || match.type === 'interhigh_national') {
@@ -9830,6 +9852,7 @@
 
                 <div class="match-sim-body-grid">
                     <div class="match-sim-board-col">
+                        ${recoveryBannerHtml}
                         ${mainContentHtml}
                     </div>
                     <div class="live-commentary-box">
@@ -14094,6 +14117,40 @@
         advanceTournamentRound: function () {
             const match = ClubState.currentMatchData;
             if (!match) return;
+
+            // 勝ち上がり時：次戦までの試合間インターバルで選手ごとにランダム疲労回復（8〜18%）
+            const recoveryLogs = [];
+            const seenMemberIds = new Set();
+            const targetMembers = match.isIndividual
+                ? (match.participants || [])
+                    .filter((p) => p && p.isAlive)
+                    .map((p) => getRealClubMember(p))
+                    .filter(Boolean)
+                : (ClubState.order || [])
+                    .map((id) => ClubState.members.find((m) => m.id === id))
+                    .filter(Boolean);
+
+            targetMembers.forEach((m) => {
+                if (!m || seenMemberIds.has(m.id)) return;
+                seenMemberIds.add(m.id);
+                const before = Math.round(m.fatigue || 0);
+                if (before <= 0) return;
+                const healRoll = rollRoundIntervalRecovery();
+                const after = Math.max(0, before - healRoll);
+                const healed = before - after;
+                m.fatigue = after;
+                if (healed > 0) {
+                    recoveryLogs.push({
+                        memberId: m.id,
+                        name: m.name,
+                        healed: healed,
+                        before: before,
+                        after: after,
+                    });
+                }
+            });
+            match.lastRoundRecovery = recoveryLogs;
+
             match.currentRoundIdx++;
             if (match.bracket) {
                 match.bracket.currentRoundIdx = match.currentRoundIdx;
