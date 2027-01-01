@@ -13840,3 +13840,43 @@ button.reset-btn {
     border: 1px solid rgba(125, 211, 252, 0.7);
     color: #e0f2fe;
 }
+
+
+/* ==========================================================================
+   📜 全47都道府県出場（64枠・6回戦制）シード・不戦勝スロットスタイル
+   ========================================================================== */
+.bracket-slot.bye-slot {
+    opacity: 0.55;
+    border-style: dashed !important;
+    background: rgba(15, 23, 42, 0.35) !important;
+    font-style: italic;
+}
+
+.bracket-slot.bye-slot .fighter-name-text {
+    font-size: 0.7rem;
+    color: #94a3b8;
+}
+
+
+/* ==========================================================================
+   👑 選手名鑑：県代表（地区優勝）／暫定代表（戦力1位）バッジ
+   ========================================================================== */
+.rd-rep-badge {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.rd-rep-badge.champion {
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.3), rgba(217, 119, 6, 0.35));
+    border: 1px solid rgba(250, 204, 21, 0.75);
+    color: #fef08a;
+}
+
+.rd-rep-badge.provisional {
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(125, 211, 252, 0.5);
+    color: #bae6fd;
+}

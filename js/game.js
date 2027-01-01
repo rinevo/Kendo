@@ -5528,6 +5528,14 @@ function isSpecialTechUnlocked(tech, skills) {
     return currentVal >= tech.reqVal;
 }
 
+// 必殺技（奥義）が発動可能か判定（気合3以上 かつ 奥義覚醒済み）
+function canUseSpecialTech(who) {
+    const kiai = who === 'player' ? state.playerKiai : state.enemyKiai;
+    if (kiai < 3) return false;
+    const techInfo = getFighterSpecialTech(who);
+    return !!(techInfo && techInfo.isUnlocked);
+}
+
 // 選手カード用ミニレーダーチャート（4打突技術: 面・小手・胴・突き + 基礎能力: 腕・敏・気）
 function generateFighterRadarSvg(who, activeAction = null, isAdv = false) {
     const isPlayer = who === 'player';
@@ -6702,19 +6710,12 @@ function updateUI() {
         if (state.gameOver) {
             btnSpecial.disabled = true;
             btnSpecial.textContent = '🔥 必殺技';
-        } else if (isReadyKiai) {
+        } else if (pUnlocked && isReadyKiai) {
             btnSpecial.disabled = false;
-            if (pUnlocked) {
-                btnSpecial.classList.add('ready-unlocked');
-                btnSpecial.textContent = inTsuba
-                    ? `🔥 必殺：${pTech.name} (奥義)`
-                    : `🔥 必殺：${pTech.name} (${state.playerKiai}/${pMaxKiai})`;
-            } else {
-                btnSpecial.classList.add('ready-kiai-strike');
-                btnSpecial.textContent = inTsuba
-                    ? `💥 気合一閃 (渾身引き技) (${state.playerKiai}/${pMaxKiai})`
-                    : `💥 気合一閃 (${state.playerKiai}/${pMaxKiai})`;
-            }
+            btnSpecial.classList.add('ready-unlocked');
+            btnSpecial.textContent = inTsuba
+                ? `🔥 必殺：${pTech.name} (奥義)`
+                : `🔥 必殺：${pTech.name} (${state.playerKiai}/${pMaxKiai})`;
         } else {
             btnSpecial.disabled = true;
             btnSpecial.classList.add('locked');
@@ -6897,9 +6898,9 @@ function analyzePlayerPattern(history, enemyData) {
         }
     }
 
-    // 0-B. プレイヤーが気合3以上（秘技・覚醒奥義スタンバイ）の時の警戒
+    // 0-B. プレイヤーが気合3以上かつ奥義覚醒済み（覚醒奥義スタンバイ）の時の警戒
     // ※ 相手が一撃必殺級の奥義を撃てる危険状態！無防備な崩しを完全封印し、受け止め防御か出端打ちを狙う
-    if (state.playerKiai >= 3) {
+    if (canUseSpecialTech('player')) {
         if (Math.random() < learnChance) {
             const id = enemyData ? enemyData.id : '';
             const eShort = enemyData ? enemyData.shortName : '相手';
@@ -6934,8 +6935,8 @@ function analyzePlayerPattern(history, enemyData) {
 
     // 1. 下段・連続防御パターン（「防御」の乱用・下段待ち）
     // 崩しを出すのは「見切りがあるのに攻撃せず、2手連続で防御を重ねてきた守り癖」のみ！
-    // ※ プレイヤー気合3以上の時は奥義の餌食になるため崩しは出さない
-    if (state.playerKiai < 3 && last1.action === '防御' && last2.action === '防御') {
+    // ※ プレイヤーが奥義発動可能な時は奥義の餌食になるため崩しは出さない
+    if (!canUseSpecialTech('player') && last1.action === '防御' && last2.action === '防御') {
         if (Math.random() < learnChance) {
             const enemyShort = enemyData ? enemyData.shortName : '相手';
             return {
@@ -7233,6 +7234,7 @@ function updateActionWeaknessHighlights() {
     const highlightMoves = [...(weakness.attackMoves || []), ...(weakness.defenseMoves || [])];
 
     highlightMoves.forEach((move) => {
+        if (move === '必殺' && !canUseSpecialTech('player')) return;
         const btn = btnMap[move];
         if (btn) {
             if (isConfused) {
@@ -7271,23 +7273,26 @@ function decideEnemyIntent() {
         return;
     }
 
+    const pCanSpecial = canUseSpecialTech('player');
+    const eCanSpecial = canUseSpecialTech('enemy');
+
     let intent;
     if (state.tsubazeriai) {
-        if (state.enemyKiai >= 3 && state.playerKiai >= 3) {
+        if (eCanSpecial && pCanSpecial) {
             intent = {
                 stance: 'chudan',
                 hint: `💥【鍔迫り合い・気迫激突】⚠️ 互いの気合が最高潮！離れ際の奥義激突か、「密着ガード」での受け止めか…！`,
                 isDanger: true,
                 weights: { 突き: 45, 防御: 35, 面: 12, 胴: 8, 小手: 0, 崩し: 0 },
             };
-        } else if (state.enemyKiai >= 3) {
+        } else if (eCanSpecial) {
             intent = {
                 stance: 'chudan',
                 hint: `💥【鍔迫り合い】⚠️ ${enemyData.shortName}の気合が充実！離れ際の「離れ突き」か「引き面」が来るぞ！`,
                 isDanger: true,
                 weights: { 突き: 52, 面: 22, 小手: 14, 崩し: 12, 胴: 0, 防御: 0 },
             };
-        } else if (state.playerKiai >= 3) {
+        } else if (pCanSpecial) {
             intent = {
                 stance: 'chudan',
                 hint: `💥【鍔迫り合い・秘技警戒】⚠️ ${enemyData.shortName}はあなたの気合充実に気圧され、「密着ガード」で離れ際の奥義を防ごうとしている…！`,
@@ -7319,19 +7324,18 @@ function decideEnemyIntent() {
                 };
             }
         }
-    } else if (state.enemyKiai >= 3) {
+    } else if (eCanSpecial) {
         const eTechInfo = getFighterSpecialTech('enemy');
         const eTech = eTechInfo.tech;
-        const eUnlocked = eTechInfo.isUnlocked;
-        if (state.playerKiai >= 3) {
-            // ⚡ 双方が気合3以上の極限クライマックス！
+        if (pCanSpecial) {
+            // ⚡ 双方が奥義発動可能な極限クライマックス！
             const isRyuzen = enemyData.id === 'ryuzen';
             const isOnizuka = enemyData.id === 'onizuka';
             const useWaki = enemyData.id === 'sasaki' || enemyData.id === 'kasumi' || isRyuzen;
             const mutualStance = isOnizuka ? 'jodan' : (useWaki ? 'waki' : 'chudan');
             intent = {
                 stance: mutualStance,
-                hint: `⚡【気迫激突】互いの気合が最高潮！${enemyData.shortName}は${eUnlocked ? `奥義「${eTech.name}」` : '気合一閃'}の構えを取りつつ、あなたの秘技をも油断なく警戒している…！`,
+                hint: `⚡【気迫激突】互いの気合が最高潮！${enemyData.shortName}は奥義「${eTech.name}」の構えを取りつつ、あなたの秘技をも油断なく警戒している…！`,
                 isDanger: true,
                 weights: isOnizuka
                     ? { 必殺: 70, 面: 30, 胴: 0, 突き: 0, 小手: 0, 防御: 0, 崩し: 0 }
@@ -7340,7 +7344,7 @@ function decideEnemyIntent() {
         } else {
             intent = {
                 stance: 'chudan',
-                hint: `⚠️ ${enemyData.shortName}の気合が最高潮！${eUnlocked ? `奥義「${eTech.name}」` : '「気合一閃」'}か強烈な「崩し」が来るぞ！`,
+                hint: `⚠️ ${enemyData.shortName}の気合が最高潮！奥義「${eTech.name}」か強烈な「崩し」が来るぞ！`,
                 isDanger: true,
                 weights: { 必殺: 65, 崩し: 15, 面: 8, 小手: 6, 胴: 4, 突き: 2, 防御: 0 },
             };
@@ -7393,8 +7397,8 @@ function decideEnemyIntent() {
                     isDanger: useJodan,
                     weights: getCounterAlertWeights(enemyData),
                 };
-            } else if (state.playerKiai >= 3 && !state.enemyGuardBroken) {
-                // プレイヤーが気合MAX（秘技・奥義警戒）の時
+            } else if (pCanSpecial && !state.enemyGuardBroken) {
+                // プレイヤーが奥義発動可能（気合MAX かつ 覚醒済み）の時
                 const id = enemyData ? enemyData.id : '';
                 const useWaki = id === 'sasaki' || id === 'kasumi' || id === 'ryuzen';
                 const useJodan = id === 'onizuka';
@@ -7507,7 +7511,8 @@ function chooseEnemyAction() {
         decideEnemyIntent();
     }
     const weights = (state.enemyIntent && state.enemyIntent.weights) || { 面: 50, 小手: 30, 胴: 20 };
-    const entries = Object.entries(weights).filter(([, w]) => w > 0);
+    const eCanSpecial = canUseSpecialTech('enemy');
+    const entries = Object.entries(weights).filter(([act, w]) => w > 0 && (act !== '必殺' || eCanSpecial));
     const total = entries.reduce((sum, [, w]) => sum + w, 0);
     let r = Math.random() * total;
     for (const [act, w] of entries) {
@@ -7538,7 +7543,7 @@ function chooseFriendlyAIAction() {
     // ───────────────────────────────────────────
     const isEnemyHelpless = state.enemyStunned || state.enemyGuardBroken;
     if (isEnemyHelpless) {
-        if (kiai >= 3) return '必殺';
+        if (canUseSpecialTech('player')) return '必殺';
         let bestAct = '面';
         let bestVal = -1;
         [
@@ -7556,10 +7561,10 @@ function chooseFriendlyAIAction() {
     }
 
     // ───────────────────────────────────────────
-    // 2. 気合3以上時は高確率で必殺技（または気合一閃）を発動
+    // 2. 奥義覚醒済みかつ気合3以上時は高確率で必殺技（奥義）を発動
     // ───────────────────────────────────────────
     const specialChance = 0.75 + (pStats.spi >= 14 ? 0.15 : 0);
-    if (kiai >= 3 && Math.random() < specialChance) {
+    if (canUseSpecialTech('player') && Math.random() < specialChance) {
         return '必殺';
     }
 
@@ -8214,7 +8219,7 @@ function playRound(playerAction) {
     if (playerAction === '防御' && isJodan) {
         return;
     }
-    if (playerAction === '必殺' && state.playerKiai < 3) {
+    if (playerAction === '必殺' && !canUseSpecialTech('player')) {
         return;
     }
 
@@ -8224,6 +8229,9 @@ function playRound(playerAction) {
     }
 
     let enemyAction = chooseEnemyAction();
+    if (enemyAction === '必殺' && !canUseSpecialTech('enemy')) {
+        enemyAction = '面';
+    }
     if (isEnemyStunnedNow) {
         enemyAction = 'スキップ';
     }
