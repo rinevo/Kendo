@@ -13229,7 +13229,7 @@ button.reset-btn {
 
 .k-apply-btn-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 10px;
 }
 
@@ -13244,6 +13244,11 @@ button.reset-btn {
     font-weight: 900;
     cursor: pointer;
     box-shadow: 0 4px 18px rgba(234, 179, 8, 0.42);
+    white-space: normal;
+    line-height: 1.35;
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .btn-k-apply-sub {
@@ -13251,10 +13256,16 @@ button.reset-btn {
     color: #e0f2fe;
     border: 1px solid rgba(56, 189, 248, 0.5);
     border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 0.86rem;
+    padding: 10px 12px;
+    font-size: 0.84rem;
     font-weight: 800;
     cursor: pointer;
+    white-space: normal;
+    line-height: 1.35;
+    text-align: center;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .btn-k-apply-cancel {
@@ -13262,10 +13273,16 @@ button.reset-btn {
     color: #cbd5e1;
     border: 1px solid rgba(148, 163, 184, 0.35);
     border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 0.86rem;
+    padding: 10px 12px;
+    font-size: 0.84rem;
     font-weight: 700;
     cursor: pointer;
+    white-space: normal;
+    line-height: 1.35;
+    text-align: center;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .btn-k-apply-primary:hover,
@@ -13879,4 +13896,55 @@ button.reset-btn {
     background: rgba(56, 189, 248, 0.18);
     border: 1px solid rgba(125, 211, 252, 0.5);
     color: #bae6fd;
+}
+
+
+/* ==========================================================================
+   📄 選手名鑑：全選手一覧ページネーション＆自校フィルタ
+   ========================================================================== */
+.rd-pill-btn.my-only.active {
+    background: rgba(234, 179, 8, 0.25);
+    border-color: rgba(250, 204, 21, 0.8);
+    color: #fef08a;
+}
+
+.rd-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    padding: 8px 10px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+}
+
+.rd-pager-btn {
+    padding: 5px 11px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(30, 41, 59, 0.85);
+    color: #e2e8f0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rd-pager-btn:hover:not(:disabled) {
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+.rd-pager-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.rd-pager-info {
+    font-size: 0.82rem;
+    color: #cbd5e1;
+    font-weight: 700;
+    padding: 0 4px;
 }
