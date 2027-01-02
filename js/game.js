@@ -117,6 +117,13 @@ const ENEMY_ROSTER = [
         specialTechnique: 'hien_men',
         kiaiShoutText: 'やぁぁぁ！',
         introQuote: '「お願いします！まずは真っ直ぐ面で勝負です！」',
+        introQuotes: [
+            '「お願いします！まずは真っ直ぐ面で勝負です！」',
+            '「先輩！今日の稽古の成果、全部ぶつけます！」',
+            '「一歩も引きません！気合の面、受けてください！」',
+            '「手加減無用でお願いします！全力で飛び込みます！」',
+            '「真っ直ぐな剣で一本取ってみせます！お願いします！」',
+        ],
         preMatchDialog: [
             { speaker: 'enemy', name: '門下生・健太', text: '先輩！いよいよ五人掛けの試練ですね！手加減は無用です、僕の真っ直ぐな面を受けてみてください！' },
             { speaker: 'player', name: 'あなた', text: '受けて立とう。迷わず全力で飛び込んできなさい！' },
@@ -190,6 +197,13 @@ const ENEMY_ROSTER = [
         specialTechnique: 'dengeki_kote',
         kiaiShoutText: 'やぁぁぁ！',
         introQuote: '「手元の隙は見逃さん。出ばな小手と下段の構えの妙技、受けてみよ！」',
+        introQuotes: [
+            '「手元の隙は見逃さん。出ばな小手と下段の構えの妙技、受けてみよ！」',
+            '「焦れば手元が浮くよ。静かに間合いを測らせてもらおう。」',
+            '「君の起こり、すべて見切ってみせる。さあ来たまえ。」',
+            '「力任せでは届かない。理合の剣、その身に刻んであげよう。」',
+            '「いい目をしているね。だが小手の隙は逃さないよ。」',
+        ],
         preMatchDialog: [
             { speaker: 'enemy', name: '小手名人・佐々木', text: '健太を抜いたか。だが勢いだけで越えられるほど甘くはないよ。君の手元の隙、出ばな小手で見極めさせてもらう。' },
             { speaker: 'player', name: 'あなた', text: '佐々木先輩……。間合いの駆け引きと後の先、勉強させていただきます！' },
@@ -263,6 +277,13 @@ const ENEMY_ROSTER = [
         specialTechnique: 'gouriki_men',
         kiaiShoutText: 'やぁぁぁ！',
         introQuote: '「小細工は無用！火の上段と体当たりの『崩し』で叩き割ってくれるわ！」',
+        introQuotes: [
+            '「小細工は無用！火の上段と体当たりの『崩し』で叩き割ってくれるわ！」',
+            '「ガハハ！気迫で押し潰してやる、覚悟して構えろ！」',
+            '「真っ向勝負だ！俺の剛剣、受け止められるか！？」',
+            '「守ってばかりじゃ勝てんぞ！火の上段で吹き飛ばしてやる！」',
+            '「腰が引けたら一瞬で終わりだぜ！全力で来い！」',
+        ],
         preMatchDialog: [
             { speaker: 'enemy', name: '剛剣・鬼塚', text: 'ガハハ！よくぞ佐々木を破った！だが小細工はここまでだ！火の上段と体当たり、骨ごと叩き割ってやるぜ！' },
             { speaker: 'player', name: 'あなた', text: '気迫なら引けを取りません！真っ向から打ち破ってみせます！' },
@@ -336,6 +357,13 @@ const ENEMY_ROSTER = [
         specialTechnique: 'gen_do',
         kiaiShoutText: 'やぁぁぁ！',
         introQuote: '「中段・上段・下段の構え…見えている太刀筋だけが真実とは限りませんよ…」',
+        introQuotes: [
+            '「中段・上段・下段の構え…見えている太刀筋だけが真実とは限りませんよ…」',
+            '「虚と実の狭間、見極められますか？静かに参りましょう。」',
+            '「ふふ、焦りは禁物です。鏡のようにすべてを映し出しますよ。」',
+            '「構えが変わる一瞬……あなたの心も揺らぎませんか？」',
+            '「静水のごとく、迷いなき一太刀をお待ちしております。」',
+        ],
         preMatchDialog: [
             { speaker: 'enemy', name: '幻影・霞', text: '剛を越えた次は、柔の深淵です。三つの構え、虚と実……あなたの瞳には、真実の太刀筋が視えていますか？' },
             { speaker: 'player', name: 'あなた', text: '惑わされません。心を静かに澄ませて立ち合います。' },
@@ -409,6 +437,13 @@ const ENEMY_ROSTER = [
         specialTechnique: 'tensho_tsuki',
         kiaiShoutText: 'やぁぁぁ！',
         introQuote: '「よくぞここまで勝ち上がった。天地水の三つの構え、全力で超えてみせよ！」',
+        introQuotes: [
+            '「よくぞここまで勝ち上がった。天地水の三つの構え、全力で超えてみせよ！」',
+            '「心技体、そのすべてを懸けて打ち込んでまいれ！」',
+            '「構えに迷いはないか。この龍禅、全身全霊で受け止めよう。」',
+            '「理合を極めし一撃、この目に焼き付けさせてもらうぞ。」',
+            '「不動心の極致……言葉は不要、竹刀で語り合おう！」',
+        ],
         preMatchDialog: [
             { speaker: 'enemy', name: '師範代・龍禅', text: 'よくぞ四人を乗り越え、ここまで辿り着いた。もはや言葉は不要。お前の磨き上げた剣の全て――この龍禅が全身全霊で受け止めよう。……構えよッ！' },
             { speaker: 'player', name: 'あなた', text: '道場の教え、そして己の剣の集大成……全力で打ち込ませていただきます！' },
@@ -2246,14 +2281,64 @@ const playerSpeechText = document.getElementById('playerSpeechText');
 const enemySpeechBubble = document.getElementById('enemySpeechBubble');
 const enemySpeechText = document.getElementById('enemySpeechText');
 
+const lastPreMatchSpeech = { player: null, enemy: null };
+
+const PLAYER_FIVE_MAN_QUOTES = {
+    general: [
+        '「お願いします！全力で立ち合います！」',
+        '「心を澄ませて……一本、取りにいきます！」',
+        '「迷わず真っ直ぐ打ち込むのみ！お願いします！」',
+        '「気迫で負けるつもりはない。いざ尋常に！」',
+        '「これまで磨いた剣、ここで試させていただきます！」',
+        '「一瞬の隙も見逃さない……お願いします！」',
+    ],
+    byEnemy: {
+        kenta: [
+            '「全力で受けて立つ！迷わず打ち込んでこい！」',
+            '「真っ直ぐな気合、しっかり受け止めてみせる！」',
+        ],
+        sasaki: [
+            '「手元の隙は見せない……間合いの駆け引き、勝負です！」',
+            '「出ばな小手は警戒している。理合で超えてみせる！」',
+        ],
+        onizuka: [
+            '「剛剣の上段だろうと、一歩も退きません！」',
+            '「気迫なら負けない！真っ向から打ち破ります！」',
+        ],
+        kasumi: [
+            '「幻には惑わされない……明鏡止水で挑みます！」',
+            '「三つの構え、すべて見切って一本を取ります！」',
+        ],
+        ryuzen: [
+            '「免許皆伝を懸けた一番……全力で挑みます！」',
+            '「道場の教えの集大成、師範代にぶつけます！」',
+        ],
+    },
+};
+
+function pickSpeechFromPool(pool, avoidList = []) {
+    if (!pool) return '';
+    if (typeof pool === 'string') return pool;
+    const items = Array.isArray(pool) ? pool.filter(Boolean) : [];
+    if (items.length === 0) return '';
+    const avoidSet = new Set(avoidList.filter(Boolean));
+    const filtered = items.filter((q) => !avoidSet.has(q));
+    const candidates = filtered.length > 0 ? filtered : items;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
 function showPreMatchSpeech(enemyQuote, playerQuote) {
-    if (enemySpeechBubble && enemySpeechText && enemyQuote) {
-        enemySpeechText.textContent = enemyQuote;
+    const resolvedEnemy = pickSpeechFromPool(enemyQuote, [lastPreMatchSpeech.enemy]);
+    const resolvedPlayer = pickSpeechFromPool(playerQuote, [lastPreMatchSpeech.player, resolvedEnemy]);
+    if (enemySpeechBubble && enemySpeechText && resolvedEnemy) {
+        enemySpeechText.textContent = resolvedEnemy;
         enemySpeechBubble.style.display = 'block';
+        lastPreMatchSpeech.enemy = resolvedEnemy;
     }
-    if (playerSpeechBubble && playerSpeechText && playerQuote) {
-        playerSpeechText.textContent = playerQuote;
+    if (playerSpeechBubble && playerSpeechText && resolvedPlayer) {
+        playerSpeechText.textContent = resolvedPlayer;
         playerSpeechBubble.style.display = 'block';
+        lastPreMatchSpeech.player = resolvedPlayer;
     }
 }
 
@@ -9857,9 +9942,20 @@ function resetGame() {
     updateUI();
 
     // 💬 試合前キャラクタ頭上吹き出しの表示
-    const pQuote = (state.customMatch && state.customMatch.player && state.customMatch.player.introQuote)
-        || '「お願いします！」';
-    showPreMatchSpeech(enemyData.introQuote, pQuote);
+    const isCustom = !!(state.customMatch && state.customMatch.active);
+    const enemyPool = (enemyData.introQuotes && enemyData.introQuotes.length)
+        ? enemyData.introQuotes
+        : enemyData.introQuote;
+    let playerPool = null;
+    if (isCustom && state.customMatch.player) {
+        playerPool = (state.customMatch.player.introQuotes && state.customMatch.player.introQuotes.length)
+            ? state.customMatch.player.introQuotes
+            : state.customMatch.player.introQuote;
+    } else {
+        const specific = (enemyData.id && PLAYER_FIVE_MAN_QUOTES.byEnemy[enemyData.id]) || [];
+        playerPool = [...PLAYER_FIVE_MAN_QUOTES.general, ...specific];
+    }
+    showPreMatchSpeech(enemyPool, playerPool || PLAYER_FIVE_MAN_QUOTES.general);
 
     if (state.customMatch && state.customMatch.active) {
         if (state.customMatch.isSpectating) {

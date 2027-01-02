@@ -11770,6 +11770,333 @@
     }
 
     // ───────────────────────────────────────────
+    // 試合開始前 吹き出しセリフ生成（モード・大会・ポジション・学年・個性・助っ人対応）
+    // ───────────────────────────────────────────
+    const lastClubPreMatchSpeech = { player: null, enemy: null };
+
+    const CLUB_ARCHETYPE_QUOTES = {
+        power: [
+            '「力強い一撃で押し切る！覚悟して受けろ！」',
+            '「渾身の振り下ろし、受け止められるか！？」',
+            '「小細工なし！真っ向から力で叩き割る！」',
+            '「気迫と剛剣で一本を奪いにいく！」',
+        ],
+        speed: [
+            '「一瞬の起こり、電光石火で捉えてみせる！」',
+            '「速さの勝負なら負けない！隙は見逃さないぞ！」',
+            '「踏み込みの鋭さで先手を取る！お願いします！」',
+            '「まばたきする間に小手を決めてやる！」',
+        ],
+        spirit: [
+            '「心を乱さず、不動心で立ち合います！」',
+            '「どれだけ競り合っても、最後の一本は譲らない！」',
+            '「気魄では一歩も引かない！全力でいきます！」',
+            '「粘り強く間合いを詰めて、好機を逃さない！」',
+        ],
+        tsuki: [
+            '「針の穴を通すような一突き、見せてやる！」',
+            '「喉元のわずかな隙……見逃すものか！」',
+            '「精密な剣先で一気に勝負を決める！」',
+            '「鋭い突きの一閃、受けてみろ！」',
+        ],
+        counter: [
+            '「打ってくる瞬間こそ好機……後の先で制す！」',
+            '「焦って飛び込めば、返し胴の餌食ですよ。」',
+            '「低く構えて静かに待つ。さあ、どう来る？」',
+            '「相手の力を利用して一本を取るまでだ！」',
+        ],
+        allround: [
+            '「基本に忠実に、真っ直ぐ一本を狙います！」',
+            '「心技体、すべてのバランスで上回ってみせる！」',
+            '「どんな構えにも柔軟に対応する！お願いします！」',
+            '「正々堂々、磨き上げた正統の剣で勝負だ！」',
+        ],
+        talent: [
+            '「まだまだ伸び盛り！今の全力でぶつかります！」',
+            '「この一戦で、また一段強くなってみせる！」',
+            '「経験の差は勢いで覆す！お願いします！」',
+            '「自分の可能性を信じて、思い切り打ち込みます！」',
+        ],
+    };
+
+    const CLUB_DUAL_QUOTES = {
+        '陸上部': [
+            '「陸上で鍛えた踏み込みの速さ、見せてやる！」',
+            '「瞬発力なら誰にも負けない！一気に間合いを詰める！」',
+            '「スプリント仕込みの飛び込み面、受けてみろ！」',
+        ],
+        '柔道部': [
+            '「柔道仕込みの体幹と当たり、なめるなよ！」',
+            '「鍔迫り合いでも力負けはしない！真っ向勝負だ！」',
+            '「ぶつかり合いの強さなら負けない！いきます！」',
+        ],
+        '野球部': [
+            '「バット並みのフルスイングで面を打ち抜く！」',
+            '「狙い球を絞るように、一本だけを狙い撃つぜ！」',
+            '「野球で鍛えた振り抜きの速さ、見せてやる！」',
+        ],
+        '吹奏楽部': [
+            '「気合の声量と呼吸の深さなら負けません！」',
+            '「いいリズムで攻める！肺活量全開でいきます！」',
+            '「道場に響く気合の一撃、受けてください！」',
+        ],
+        '卓球部': [
+            '「卓球で鍛えた反射速度で、手元を射抜きます！」',
+            '「動体視力には自信あり！出ばなを見切ってみせる！」',
+            '「相手の動き出し、コンマ一秒で反応してやる！」',
+        ],
+        '将棋部': [
+            '「三手先まで読ませてもらった……詰みにいく！」',
+            '「盤面を読むように、次の打突を見抜きますよ。」',
+            '「焦りは悪手。静かに王手を懸けにいきます。」',
+        ],
+    };
+
+    const CLUB_TEAM_POS_QUOTES = {
+        '先鋒': [
+            '「先鋒の役目は勢いをつけること！初戦、獲るぞ！」',
+            '「チームに最高の流れを持ってくる！お願いします！」',
+            '「先陣は任せてくれ！真っ先に一本を奪う！」',
+        ],
+        '次鋒': [
+            '「先鋒の想いを繋ぐ！次鋒戦、全力でいきます！」',
+            '「流れをさらに引き寄せてみせる！お願いします！」',
+            '「ここから一気に主導権を握るぞ！」',
+        ],
+        '中堅': [
+            '「勝負の分かれ目となる中堅戦、確実に獲る！」',
+            '「ここが正念場だ！チームのために一本奪う！」',
+            '「中堅の意地、真っ向勝負で見せてやる！」',
+        ],
+        '副将': [
+            '「大将へ最高の形で繋ぐ！一歩も引かないぞ！」',
+            '「副将として背負うものは重い……全力で決める！」',
+            '「ここで勝負を決める気概でいく！お願いします！」',
+        ],
+        '大将': [
+            '「仲間が繋いだ想い、大将の俺が必ず決め切る！」',
+            '「すべてを背負って立つのが大将だ！いざ勝負！」',
+            '「最後の一本、全力で掴み取ってみせる！」',
+        ],
+    };
+
+    function pickClubQuoteCandidate(pool, avoidList = []) {
+        const items = (pool || []).filter(Boolean);
+        if (items.length === 0) return '';
+        const avoidSet = new Set(avoidList.filter(Boolean));
+        const filtered = items.filter((q) => !avoidSet.has(q));
+        const candidates = filtered.length > 0 ? filtered : items;
+        return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function buildPreMatchQuote(speaker, opponent, ctx = {}) {
+        const side = ctx.side === 'enemy' ? 'enemy' : 'player';
+        const mode = ctx.mode || 'team';
+        const avoid = [lastClubPreMatchSpeech[side], ctx.excludeQuote].filter(Boolean);
+
+        const sName = (speaker && (speaker.shortName || speaker.name)) || '選手';
+        const oName = (opponent && (opponent.shortName || opponent.name)) || '相手';
+        const sGrade = Number(speaker && speaker.grade) || 0;
+        const oGrade = Number(opponent && opponent.grade) || 0;
+        const fatigue = Number(ctx.fatigue !== undefined ? ctx.fatigue : (speaker && speaker.fatigue)) || 0;
+        const isCaptain = !!(speaker && speaker.isPlayer);
+        const oppIsCaptain = !!(opponent && opponent.isPlayer);
+        const rName = ctx.roundName || '';
+        const isFinal = rName.includes('決勝') && !rName.includes('準決勝') && !rName.includes('準々決勝');
+        const isSemi = rName.includes('準決勝');
+        const isNational = ctx.tournamentType === 'national';
+
+        const modePool = [];
+        const traitPool = [];
+
+        // 1. モード・状況別の文脈セリフ
+        if (mode === 'specialPractice') {
+            if (oppIsCaptain) {
+                modePool.push(
+                    '「主将、胸を貸してください！全力で一本を狙います！」',
+                    '「主将相手でも容赦しません！今日こそ一本取ります！」',
+                    '「主将の剣、間近で盗ませてもらいます！お願いします！」',
+                    '「日々の稽古の成果、主将にぶつけます！」',
+                    '「主将に一泡吹かせてみせます！よろしくお願いします！」'
+                );
+            } else if (isCaptain) {
+                modePool.push(
+                    `「${oName}、遠慮はいらない！全力で打ち込んでこい！」`,
+                    '「主将として受けて立つ！お互い限界まで高め合おう！」',
+                    '「いい目をしてるな。手加減なしでいくぞ！」',
+                    `「${oName}の成長、この竹刀で確かめさせてもらう！」`,
+                    '「一本に懸ける気迫、見せてくれ！お願いします！」'
+                );
+            } else if (sGrade && oGrade && sGrade > oGrade) {
+                modePool.push(
+                    `「${oName}、先輩の壁は厚いぞ！全力でかかってこい！」`,
+                    '「稽古に上下はなし！先輩として本気で受けて立つ！」',
+                    '「いい打ち込みを期待してるぞ！よろしくお願いします！」'
+                );
+            } else if (sGrade && oGrade && sGrade < oGrade) {
+                modePool.push(
+                    `「${oName}先輩、胸を貸してください！全力でいきます！」`,
+                    '「先輩に食らいついて、一本奪ってみせます！」',
+                    '「遠慮なく打ち込みます！よろしくお願いします！」'
+                );
+            } else {
+                modePool.push(
+                    `「${oName}、お互いに高め合おう！全力で一本を狙うぞ！」`,
+                    '「同門だからこそ本気勝負だ！よろしくお願いします！」',
+                    `「${oName}にだけは負けたくない！全力でいくぞ！」`,
+                    '「今日の稽古で一番熱い立ち合いにしよう！」',
+                    '「手の内は知ってるつもりだ。さあ、勝負だ！」'
+                );
+            }
+        } else if (mode === 'kachinuki') {
+            if (ctx.isChampion) {
+                if ((ctx.wins || 0) >= 2) {
+                    modePool.push(
+                        `「ここまで${ctx.wins}連勝！この勢いのまま頂点まで駆け抜ける！」`,
+                        `「${ctx.wins}連勝の意地がある！まだ誰にも座は渡さない！」`
+                    );
+                }
+                modePool.push(
+                    '「この座は誰にも譲らない！次の挑戦者も退けてみせる！」',
+                    '「連戦でも気合は落ちない！真っ向から受けて立つ！」',
+                    '「勝ち抜いて大将の座を掴む！全力で来い！」',
+                    '「レギュラーの座は譲らない！全力で一本を奪いにいく！」'
+                );
+            } else {
+                modePool.push(
+                    '「レギュラーの座は譲らない！全力で一本を奪いにいく！」',
+                    '「ここで勝って番付を塗り替えてみせる！お願いします！」',
+                    '「挑戦者らしく、恐れず一気に踏み込むだけだ！」',
+                    '「下剋上を果たして、正選手の切符を掴み取る！」',
+                    `「${oName}の連勝、ここで止めてみせる！」`
+                );
+            }
+        } else if (mode === 'intraClub') {
+            modePool.push(
+                '「同じ道場で鍛えた仲間だからこそ、全力で打ち合う！」',
+                '「普段の稽古とは違う本気の一本、見せてやる！」',
+                '「手の内は知り尽くしている……最後は気迫の勝負だ！」',
+                '「同門対決でも一歩も譲らない！よろしくお願いします！」',
+                oppIsCaptain
+                    ? '「主将、公式戦の舞台で全力勝負をお願いします！」'
+                    : '「仲間同士、最高の試合にしよう！お願いします！」'
+            );
+        } else if (mode === 'individual') {
+            if (isFinal) {
+                modePool.push(
+                    isNational
+                        ? '「ついに全国決勝……日本一の栄冠、この手で掴む！」'
+                        : '「決勝戦！地区最強の称号を懸けて、全力でいく！」',
+                    '「最後の大一番！悔いのない一撃を叩き込む！」',
+                    '「頂点まであと一歩……すべてを懸けて立ち合います！」'
+                );
+            } else if (isSemi) {
+                modePool.push(
+                    '「決勝の舞台は目前！ここで絶対に負けるわけにはいかない！」',
+                    '「準決勝、強豪相手でも臆せず踏み込むのみ！」',
+                    '「ここまで来たんだ、頂点を目指して全力で勝負だ！」'
+                );
+            } else if (isNational) {
+                modePool.push(
+                    '「全国インターハイの舞台……代表の誇りを懸けて戦う！」',
+                    '「全国の猛者相手でも、己の剣を貫き通す！」',
+                    '「全国の頂へ向け、まずはこの一戦を勝ち抜く！」'
+                );
+            }
+            if (sGrade === 3) {
+                modePool.push(
+                    '「高校3年間、この日のために鍛えてきた！簡単には通さんぞ！」',
+                    '「最後の夏、一片の悔いも残さない！全力でいきます！」',
+                    '「3年間の集大成……すべてをこの一本に込める！」'
+                );
+            } else if (sGrade === 2) {
+                modePool.push(
+                    '「上級生相手でも怯まない！2年の意地を見せてやる！」',
+                    '「積み重ねてきた稽古を信じて、一本取りにいく！」'
+                );
+            } else if (sGrade === 1) {
+                modePool.push(
+                    '「1年生らしく、失うものはない！思い切りぶつかります！」',
+                    '「学年なんて関係ない！全力の一本を狙いにいく！」'
+                );
+            }
+            modePool.push(
+                '「個人戦は己との戦い……迷わず真っ直ぐ勝負だ！」',
+                '「一戦必勝！磨き上げた技で一本を奪いにいく！」',
+                '「お願いします！悔いのない全力勝負をしよう！」'
+            );
+        } else {
+            // 団体戦（team）
+            const posKey = (ctx.posName || '').replace(/[^先次中副大鋒堅将]/g, '');
+            if (CLUB_TEAM_POS_QUOTES[posKey]) {
+                modePool.push(...CLUB_TEAM_POS_QUOTES[posKey]);
+            }
+            if (isFinal) {
+                modePool.push(
+                    isNational
+                        ? '「全国制覇まであと一勝！チームの誇りを懸けて戦う！」'
+                        : '「優勝旗は俺たちが掴む！決勝戦、全力でいくぞ！」',
+                    '「全員の想いを竹刀に乗せて、頂点を勝ち取る！」'
+                );
+            } else if (isSemi) {
+                modePool.push(
+                    '「決勝進出を懸けた大一番！一歩も引かないぞ！」',
+                    '「ここまで来たチームの底力、見せてやる！」'
+                );
+            } else if (isNational) {
+                modePool.push(
+                    '「全国大会の舞台……県代表の名に懸けて負けられない！」',
+                    '「全国の強豪相手でも、我らの剣道で真っ向勝負だ！」'
+                );
+            }
+            modePool.push(
+                '「仲間と積み上げてきた我らの剣道、受けてみろ！」',
+                '「チーム一丸で掴む勝利！まずはこの一戦を獲る！」',
+                '「仲間の声援を背に、真っ直ぐ一本を狙いにいく！」',
+                '「お願いします！悔いのない立ち合いをしよう！」'
+            );
+        }
+
+        // 2. キャラクター個性（助っ人部活 / アーキタイプ / 主将・疲労フレーバー）
+        if (speaker && speaker.isClubDual && speaker.originalClub && CLUB_DUAL_QUOTES[speaker.originalClub]) {
+            traitPool.push(...CLUB_DUAL_QUOTES[speaker.originalClub]);
+        }
+        const archId = speaker && speaker.archetypeId;
+        if (archId && CLUB_ARCHETYPE_QUOTES[archId]) {
+            traitPool.push(...CLUB_ARCHETYPE_QUOTES[archId]);
+        }
+        if (isCaptain && (mode === 'team' || mode === 'individual')) {
+            traitPool.push(
+                '「主将として、背中でチームを引っ張ってみせる！」',
+                '「みんなに勝利を持ち帰る！お願いします！」'
+            );
+        }
+        if (fatigue >= 60) {
+            traitPool.push(
+                '「息は上がっても、気迫は折れない！まだ戦える！」',
+                '「疲れを言い訳にはしない……気力で一本取る！」'
+            );
+        }
+
+        // 文脈プールと個性プールをバランス良く選択（決勝・特訓・勝ち抜きは文脈寄り 65% / 個性 35%、通常戦は 55% / 45%）
+        const preferModeRatio = (isFinal || isSemi || mode === 'specialPractice' || mode === 'kachinuki') ? 0.65 : 0.55;
+        let chosen = '';
+        if (traitPool.length > 0 && modePool.length > 0) {
+            const primary = Math.random() < preferModeRatio ? modePool : traitPool;
+            const secondary = primary === modePool ? traitPool : modePool;
+            chosen = pickClubQuoteCandidate(primary, avoid) || pickClubQuoteCandidate(secondary, avoid);
+        } else {
+            chosen = pickClubQuoteCandidate(modePool.length > 0 ? modePool : traitPool, avoid);
+        }
+
+        if (!chosen) {
+            chosen = '「お願いします！全力で勝負します！」';
+        }
+        lastClubPreMatchSpeech[side] = chosen;
+        return chosen;
+    }
+
+    // ───────────────────────────────────────────
     // マンツーマン指名特訓：実戦稽古（試合・自動観戦・即時判定・任意ペア対応）
     // ───────────────────────────────────────────
     function startSpecialPracticeBout(partnerAIdOrTargetId, partnerBIdOrMode, maybeMode) {
@@ -11847,9 +12174,17 @@
             tareLine: 'rgba(56, 189, 248, 0.65)',
         };
 
-        const enemyQuote = fighterA.isPlayer
-            ? `「主将、胸を貸してください！全力で一本を狙います！」`
-            : `「${fighterA.name}、お互いに高め合おう！全力で一本を狙うぞ！」`;
+        const playerQuote = buildPreMatchQuote(fighterA, fighterB, {
+            side: 'player',
+            mode: 'specialPractice',
+            tournamentType: 'dojo',
+        });
+        const enemyQuote = buildPreMatchQuote(fighterB, fighterA, {
+            side: 'enemy',
+            mode: 'specialPractice',
+            tournamentType: 'dojo',
+            excludeQuote: playerQuote,
+        });
 
         if (window.KendoGameEngine && window.KendoGameEngine.startCustomMatch) {
             window.KendoGameEngine.startCustomMatch({
@@ -11876,6 +12211,7 @@
                     favStance: fighterA.favStance || 'chudan',
                     skills: fighterA.skills,
                     specialTechnique: fighterA.specialTechnique,
+                    introQuote: playerQuote,
                     str: fighterA.str,
                     agi: fighterA.agi,
                     spi: fighterA.spi,
@@ -12563,6 +12899,26 @@
             ? (rightRec.wins > 0 ? `勝ち抜き中 (${rightRec.wins}勝)` : '暫定王者')
             : '挑戦者';
 
+        const leftIsChamp = (leftMember.id === kd.championId);
+        const rightIsChamp = (rightMember.id === kd.championId);
+        const kachinukiLeftQuote = buildPreMatchQuote(leftMember, rightMember, {
+            side: 'player',
+            mode: 'kachinuki',
+            isChampion: leftIsChamp,
+            wins: leftRec.wins || 0,
+            fatigue: leftTotalFatigue,
+            tournamentType: 'dojo',
+        });
+        const kachinukiRightQuote = buildPreMatchQuote(rightMember, leftMember, {
+            side: 'enemy',
+            mode: 'kachinuki',
+            isChampion: rightIsChamp,
+            wins: rightRec.wins || 0,
+            fatigue: rightTotalFatigue,
+            tournamentType: 'dojo',
+            excludeQuote: kachinukiLeftQuote,
+        });
+
         if (window.KendoGameEngine && window.KendoGameEngine.startCustomMatch) {
             window.KendoGameEngine.startCustomMatch({
                 isIndividual: true,
@@ -12589,6 +12945,7 @@
                     favStance: leftMember.favStance || 'chudan',
                     skills: leftMember.skills,
                     specialTechnique: leftMember.specialTechnique,
+                    introQuote: kachinukiLeftQuote,
                     str: leftMember.str,
                     agi: leftMember.agi,
                     spi: leftMember.spi,
@@ -12615,7 +12972,7 @@
                     spi: rightMember.spi,
                     skills: rightMember.skills,
                     specialTechnique: rightMember.specialTechnique,
-                    introQuote: `「レギュラーの座は譲らない！全力で一本を奪いにいく！」`,
+                    introQuote: kachinukiRightQuote,
                     armorTheme: rightMember.armorTheme || defaultArmor,
                     patterns: buildKachinukiPatterns(rightMember),
                 },
@@ -14195,13 +14552,27 @@
                 ? ClubState.schoolName
                 : (curBout.schoolName || boutsData.schoolName || (enemyMember && enemyMember.schoolName) || '');
             let enemyNameLabel = enemySchool ? `${enemySchool}・${enemyDisplayName}` : enemyDisplayName;
-            let enemyIntroQuote = isIntraClub
-                ? `「主将、全力を尽くして一本を狙います！」`
-                : (isIndividual
-                    ? (enemyMember.grade === 3
-                        ? `「高校3年間、この日のために鍛え上げてきた！簡単には通さんぞ！」`
-                        : `「${enemyMember.title || '個人代表'}の意地、見せてやる！」`)
-                    : `「2年間積み上げてきた我らの剣道、受けてみろ！」`);
+            let tourneyTypeTheme = 'district';
+            if (match.type === 'national' || match.type === 'interhigh_national') {
+                tourneyTypeTheme = 'national';
+            }
+
+            const quoteMode = isIntraClub ? 'intraClub' : (isIndividual ? 'individual' : 'team');
+            const playerIntroQuote = buildPreMatchQuote(playerMember, enemyMember, {
+                side: 'player',
+                mode: quoteMode,
+                roundName: boutsData.roundName || '',
+                posName: curBout.posName || '',
+                tournamentType: tourneyTypeTheme,
+            });
+            const enemyIntroQuote = buildPreMatchQuote(enemyMember, playerMember, {
+                side: 'enemy',
+                mode: quoteMode,
+                roundName: boutsData.roundName || '',
+                posName: sanitizePosName(enemyMember.role || curBout.posName || ''),
+                tournamentType: tourneyTypeTheme,
+                excludeQuote: playerIntroQuote,
+            });
 
             const enemyArmorTheme = enemyMember.armorTheme || {
                 doStops: ['#3b0764', '#581c87', '#7e22ce', '#3b0764', '#1e1b4b'],
@@ -14213,11 +14584,6 @@
             const enemyPref = isIntraClub
                 ? ClubState.prefecture
                 : (curBout.pref || boutsData.pref || (enemyMember && enemyMember.pref) || (curBout.enemyFighter && curBout.enemyFighter.pref) || (match.type === 'district' || match.type === 'interhigh_district' ? ClubState.prefecture : ''));
-
-            let tourneyTypeTheme = 'district';
-            if (match.type === 'national' || match.type === 'interhigh_national') {
-                tourneyTypeTheme = 'national';
-            }
 
             if (window.KendoGameEngine && window.KendoGameEngine.startCustomMatch) {
                 window.KendoGameEngine.startCustomMatch({
@@ -14251,6 +14617,7 @@
                         favStance: playerMember.favStance || 'chudan',
                         skills: playerMember.skills,
                         specialTechnique: playerMember.specialTechnique,
+                        introQuote: playerIntroQuote,
                         str: playerMember.str,
                         agi: playerMember.agi,
                         spi: playerMember.spi,
