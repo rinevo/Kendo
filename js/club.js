@@ -11618,7 +11618,7 @@
                         const stanceLabel = senior.favStance === 'jodan' ? '上段' : (senior.favStance === 'waki' ? '下段' : '中段');
                         const roleBadge = senior.wasPlayer ? '👑 元主将' : '⚔️ 先輩';
                         const combatPower = (typeof getMemberCombatPower === 'function')
-                            ? getMemberCombatPower(senior)
+                            ? Math.round(getMemberCombatPower(senior))
                             : Math.round(((senior.str || 10) + (senior.agi || 10) + (senior.spi || 10)) * 3);
                         return `
                             <div class="graduating-senior-card" onclick="event.stopPropagation(); if (window.KendoClub && window.KendoClub.showMemberHandbook) window.KendoClub.showMemberHandbook('${senior.id}');" title="${escapeHtml(senior.name)}の生徒手帳を開く">
