@@ -142,8 +142,62 @@
     // ───────────────────────────────────────────
     // パラメータ上限 ＆ 成長ヘルパー
     // ───────────────────────────────────────────
-    const STAT_HARD_MAX = 99;   // 腕力・敏捷・気魄・面・小手・胴・突きの最大値
-    const HEALTH_HARD_MAX = 8;  // 体力の最大値
+    const STAT_HARD_MAX = 99;           // 腕力・敏捷・気魄・面・小手・胴・突きの絶対最大値
+    const UNIVERSAL_STAT_FLOOR_CAP = 50; // 誰でも稽古で到達できる最低保証上限（51以上は選手固有の才能限界）
+    const HEALTH_HARD_MAX = 8;          // 体力の最大値
+    const TALENT_CAP_SYSTEM_VERSION = 2; // 才能限界値ハードキャップ＆個性化システムバージョン
+
+    // 選手のパラメータ別才能限界値（ハードキャップ：50〜99）を取得
+    function getMemberStatCap(m, category, key) {
+        if (category === 'base' && key === 'maxHealth') {
+            return HEALTH_HARD_MAX;
+        }
+        let capVal = 70;
+        if (m && m.talentCaps) {
+            if (category === 'base' && typeof m.talentCaps[key] === 'number') {
+                capVal = m.talentCaps[key];
+            } else if (category === 'skill') {
+                if (m.talentCaps.skills && typeof m.talentCaps.skills[key] === 'number') {
+                    capVal = m.talentCaps.skills[key];
+                } else if (typeof m.talentCaps[key] === 'number') {
+                    capVal = m.talentCaps[key];
+                }
+            }
+        }
+        return Math.min(STAT_HARD_MAX, Math.max(UNIVERSAL_STAT_FLOOR_CAP, Math.round(capVal)));
+    }
+
+    // イベント報酬・特訓等での直接パラメータ増減（50までは誰でも上昇、51以上は選手固有の才能限界でハードキャップ）
+    function applyCappedStatDelta(m, category, key, delta) {
+        if (!m || !delta) return 0;
+        let curVal = 0;
+        if (category === 'base') {
+            curVal = m[key] || 0;
+        } else if (category === 'skill') {
+            if (!m.skills) m.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
+            curVal = m.skills[key] || 0;
+        } else {
+            return 0;
+        }
+
+        const statCap = getMemberStatCap(m, category, key);
+        let finalVal = curVal;
+        if (delta > 0) {
+            if (curVal >= statCap) return 0;
+            finalVal = Math.min(statCap, curVal + delta);
+        } else {
+            finalVal = Math.max(1, curVal + delta);
+        }
+
+        const actual = finalVal - curVal;
+        if (actual === 0) return 0;
+        if (category === 'base') {
+            m[key] = finalVal;
+        } else {
+            m.skills[key] = finalVal;
+        }
+        return actual;
+    }
 
     // 疲労度による成長係数ヘルパー
     // 疲労度0%で 1.0 (100%)、疲労度90%で 0.0 (0%)、疲労度100%で -0.10 (-10%)
@@ -156,7 +210,7 @@
         }
     }
 
-    // パラメータ成長ヘルパー（部員固有の隠し成長率および疲労度を適用、才能限界値以上は成長率1/2、上限99でカンスト、疲労度100%時は能力低下ペナルティ）
+    // パラメータ成長ヘルパー（部員固有の隠し成長率および疲労度を適用、50までは誰でも到達可能・51以上は才能限界値でハードキャップ、疲労度100%時は能力低下ペナルティ）
     function growStat(m, category, key, baseGain) {
         if (!baseGain || baseGain <= 0) return 0;
 
@@ -188,38 +242,25 @@
         if (effectiveGain === 0) return 0;
 
         let curVal = 0;
-        let capVal = 70; // デフォルト限界値
-
         if (category === 'base') {
             curVal = m[key] || 0;
-            if (m.talentCaps && m.talentCaps[key]) {
-                capVal = m.talentCaps[key];
-            }
         } else if (category === 'skill') {
             if (!m.skills) m.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
             curVal = m.skills[key] || 0;
-            if (m.talentCaps && m.talentCaps.skills && m.talentCaps.skills[key]) {
-                capVal = m.talentCaps.skills[key];
-            }
         }
 
-        // 才能限界値に達しているか（能力上昇の場合のみ1/2半減）
-        const isOverCap = curVal >= capVal;
-        if (effectiveGain > 0 && isOverCap) {
-            if (effectiveGain === 1) {
-                effectiveGain = Math.random() < 0.5 ? 1 : 0;
-            } else {
-                effectiveGain = Math.max(1, Math.floor(effectiveGain / 2));
-            }
-        }
-
-        if (effectiveGain === 0) return 0;
-
-        const maxLimit = (category === 'base' && key === 'maxHealth') ? HEALTH_HARD_MAX : STAT_HARD_MAX;
+        const statCap = getMemberStatCap(m, category, key);
         const minLimit = 1; // パラメータ下限値
-        const finalVal = Math.min(maxLimit, Math.max(minLimit, curVal + effectiveGain));
-        const actualGain = finalVal - curVal;
+        let finalVal = curVal;
+        if (effectiveGain > 0) {
+            // 才能限界値（ハードキャップ）到達済みの場合はそれ以上上昇しない
+            if (curVal >= statCap) return 0;
+            finalVal = Math.min(statCap, curVal + effectiveGain);
+        } else {
+            finalVal = Math.max(minLimit, curVal + effectiveGain);
+        }
 
+        const actualGain = finalVal - curVal;
         if (actualGain === 0) return 0;
 
         if (category === 'base') {
@@ -459,36 +500,69 @@
             desc: '足さばきと持久力を強化。敏捷・体力が向上。疲労【小】',
             fatigueCost: 10,
             apply: (m) => {
-                growStat(m, 'base', 'agi', 1 + (Math.random() < 0.4 ? 1 : 0));
-                if (Math.random() < 0.25 && m.maxHealth < HEALTH_HARD_MAX) m.maxHealth += 1;
-                growStat(m, 'skill', 'kote', 1);
+                growStat(m, 'base', 'agi', 1 + (Math.random() < 0.5 ? 1 : 0));
+                if (Math.random() < 0.35 && m.maxHealth < HEALTH_HARD_MAX) m.maxHealth += 1;
             },
         },
         {
             id: 'suburi',
-            name: '素振り・基本打ち込み',
+            name: '素振り・面打ち',
             icon: '⚔️',
-            desc: '竹刀を振り込み、面のキレと打突を鍛える。面が大幅向上（腕力・小手・突きも上昇）。疲労【中】',
+            desc: '竹刀を振り込み、面のキレと腕力を鍛える。面が大幅向上＋腕力アップ。疲労【中】',
+            fatigueCost: 14,
+            apply: (m) => {
+                growStat(m, 'skill', 'men', 1 + (Math.random() < 0.6 ? 1 : 0));
+                if (Math.random() < 0.8) growStat(m, 'base', 'str', 1);
+            },
+        },
+        {
+            id: 'kote',
+            name: '小手打ち・出ばな',
+            icon: '⚡',
+            desc: '相手の起こりを捉える鋭い小手打ちを反復。小手が大幅向上＋敏捷アップ。疲労【中】',
+            fatigueCost: 14,
+            apply: (m) => {
+                growStat(m, 'skill', 'kote', 1 + (Math.random() < 0.6 ? 1 : 0));
+                if (Math.random() < 0.75) growStat(m, 'base', 'agi', 1);
+            },
+        },
+        {
+            id: 'do',
+            name: '胴打ち・抜き胴',
+            icon: '🌀',
+            desc: '鋭い体さばきと冴えのある胴打ちを磨く。胴が大幅向上＋腕力・敏捷アップ。疲労【中】',
+            fatigueCost: 14,
+            apply: (m) => {
+                growStat(m, 'skill', 'do', 1 + (Math.random() < 0.6 ? 1 : 0));
+                if (Math.random() < 0.45) growStat(m, 'base', 'str', 1);
+                if (Math.random() < 0.45) growStat(m, 'base', 'agi', 1);
+            },
+        },
+        {
+            id: 'tsuki',
+            name: '諸手突き・間合い',
+            icon: '🎯',
+            desc: '一瞬の踏み込みで喉元を貫く突きを鍛錬。突きが大幅向上＋敏捷アップ。疲労【中】',
             fatigueCost: 15,
             apply: (m) => {
-                if (Math.random() < 0.75) growStat(m, 'base', 'str', 1);
-                growStat(m, 'skill', 'men', 1 + (Math.random() < 0.5 ? 1 : 0));
-                if (Math.random() < 0.30) growStat(m, 'skill', 'kote', 1);
-                if (Math.random() < 0.35) growStat(m, 'skill', 'tsuki', 1);
+                growStat(m, 'skill', 'tsuki', 1 + (Math.random() < 0.6 ? 1 : 0));
+                if (Math.random() < 0.45) growStat(m, 'base', 'agi', 1);
             },
         },
         {
             id: 'kakari',
             name: '追い込み・掛かり稽古',
             icon: '🔥',
-            desc: '息を極限まで切らして打ち込む猛稽古。面・胴・突きなど技全般と体力が大幅向上。疲労【大】',
-            fatigueCost: 24,
+            desc: '息を極限まで切らして打ち込む猛稽古。全技（面・小手・胴・突き）と体力・敏捷・気魄を総合強化。疲労【大】',
+            fatigueCost: 25,
             apply: (m) => {
-                if (Math.random() < 0.5) growStat(m, 'base', 'str', 1);
-                growStat(m, 'skill', 'men', 1);
-                growStat(m, 'skill', 'do', 1);
-                growStat(m, 'skill', 'tsuki', 1);
-                if (Math.random() < 0.35 && m.maxHealth < HEALTH_HARD_MAX) m.maxHealth += 1;
+                if (Math.random() < 0.4 && m.maxHealth < HEALTH_HARD_MAX) m.maxHealth += 1;
+                if (Math.random() < 0.4) growStat(m, 'base', 'agi', 1);
+                if (Math.random() < 0.7) growStat(m, 'base', 'spi', 1);
+                if (Math.random() < 0.65) growStat(m, 'skill', 'men', 1);
+                if (Math.random() < 0.65) growStat(m, 'skill', 'kote', 1);
+                if (Math.random() < 0.65) growStat(m, 'skill', 'do', 1);
+                if (Math.random() < 0.65) growStat(m, 'skill', 'tsuki', 1);
             },
         },
         {
@@ -498,7 +572,7 @@
             desc: '精神を研ぎ澄まし気魄を鍛える。見取り稽古で技の閃き（面・小手・胴・突き）＋調子アップ・疲労回復【-15%】',
             fatigueCost: -15,
             apply: (m) => {
-                growStat(m, 'base', 'spi', 1);
+                growStat(m, 'base', 'spi', 1 + (Math.random() < 0.3 ? 1 : 0));
                 // 見取り稽古による技の閃き（面・小手・胴・突きからランダムで1つを50%の確率で+1）
                 if (Math.random() < 0.5) {
                     const skills = ['men', 'kote', 'do', 'tsuki'];
@@ -555,7 +629,7 @@
             effectsDesc: '🔥 部員全員の気魄 +2 ｜ 🌟 全員の調子が上昇！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 2);
+                    applyCappedStatDelta(m, 'base', 'spi', 2);
                     improveCondition(m);
                 });
                 return '新入生たちの前で堂々の演武を披露！部員全員の気魄が向上し、調子が上がりました！';
@@ -580,7 +654,7 @@
             effectsDesc: '🧠 全員の気魄 +1 ｜ 🍵 疲労度 -15 ｜ 🌟 士気高揚！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 1);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 15);
                     improveCondition(m);
                 });
@@ -606,10 +680,9 @@
             effectsDesc: '⚔️ 全員の面・小手・胴技術 +1 ｜ 🍵 疲労度 -10',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    if (!m.skills) m.skills = { men: 10, kote: 10, do: 10, tsuki: 8 };
-                    m.skills.men = Math.min(STAT_HARD_MAX, m.skills.men + 1);
-                    m.skills.kote = Math.min(STAT_HARD_MAX, m.skills.kote + 1);
-                    m.skills.do = Math.min(STAT_HARD_MAX, m.skills.do + 1);
+                    applyCappedStatDelta(m, 'skill', 'men', 1);
+                    applyCappedStatDelta(m, 'skill', 'kote', 1);
+                    applyCappedStatDelta(m, 'skill', 'do', 1);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 10);
                 });
                 return '竹刀の手入れで道具への愛着と技の冴えが向上！面・小手・胴技術+1、疲労度-10！';
@@ -636,7 +709,7 @@
                 state.members.forEach((m) => {
                     improveCondition(m);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 20);
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 1);
                 });
                 return '期末考査を全員クリア！安堵と高揚感で全員の調子が向上、疲労度-20、気魄+1！';
             },
@@ -660,9 +733,9 @@
             effectsDesc: '💪 腕力 +2 ｜ 🏃 敏捷 +1 ｜ 🔥 気魄 +3 ｜ ❤️ 体力 +1（※疲労度+20）',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.str = Math.min(STAT_HARD_MAX, (m.str || 10) + 2);
-                    m.agi = Math.min(STAT_HARD_MAX, (m.agi || 10) + 1);
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 3);
+                    applyCappedStatDelta(m, 'base', 'str', 2);
+                    applyCappedStatDelta(m, 'base', 'agi', 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 3);
                     m.maxHealth = Math.min(HEALTH_HARD_MAX, (m.maxHealth || 5) + 1);
                     m.health = Math.min(m.maxHealth, (m.health || 5) + 1);
                     m.fatigue = Math.min(100, (m.fatigue || 0) + 20);
@@ -714,7 +787,7 @@
             effectsDesc: '🏃 部員全員の敏捷 +2 ｜ 🌟 全員の調子が上昇！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.agi = Math.min(STAT_HARD_MAX, (m.agi || 10) + 2);
+                    applyCappedStatDelta(m, 'base', 'agi', 2);
                     improveCondition(m);
                 });
                 return '部活動対抗リレーで快走し学校中の注目の的に！全員の敏捷+2、調子が向上しました！';
@@ -739,12 +812,11 @@
             effectsDesc: '⚔️ 全員の面・小手・胴・突き +1 ｜ 🔥 気魄 +2',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    if (!m.skills) m.skills = { men: 10, kote: 10, do: 10, tsuki: 8 };
-                    m.skills.men = Math.min(STAT_HARD_MAX, m.skills.men + 1);
-                    m.skills.kote = Math.min(STAT_HARD_MAX, m.skills.kote + 1);
-                    m.skills.do = Math.min(STAT_HARD_MAX, m.skills.do + 1);
-                    m.skills.tsuki = Math.min(STAT_HARD_MAX, m.skills.tsuki + 1);
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 2);
+                    applyCappedStatDelta(m, 'skill', 'men', 1);
+                    applyCappedStatDelta(m, 'skill', 'kote', 1);
+                    applyCappedStatDelta(m, 'skill', 'do', 1);
+                    applyCappedStatDelta(m, 'skill', 'tsuki', 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 2);
                 });
                 return '強豪校との激戦を通じて実戦力が飛躍！全員の全技パラメータ+1、気魄+2！';
             },
@@ -768,8 +840,8 @@
             effectsDesc: '🏃 敏捷 +1 ｜ 💪 腕力 +1 ｜ 🍵 疲労度 -10',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.agi = Math.min(STAT_HARD_MAX, (m.agi || 10) + 1);
-                    m.str = Math.min(STAT_HARD_MAX, (m.str || 10) + 1);
+                    applyCappedStatDelta(m, 'base', 'agi', 1);
+                    applyCappedStatDelta(m, 'base', 'str', 1);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 10);
                 });
                 return '道場が鏡のようにピカピカに！雑巾がけダッシュで敏捷+1、腕力+1、疲労度-10！';
@@ -819,7 +891,7 @@
             effectsDesc: '🔥 全員の気魄 +4 ｜ 🛡️ 不動心の覚醒！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 4);
+                    applyCappedStatDelta(m, 'base', 'spi', 4);
                     improveCondition(m);
                 });
                 return '新春の寒稽古と必勝祈願で精神が研ぎ澄まされました！全員の気魄+4、調子向上！';
@@ -846,7 +918,7 @@
                 state.members.forEach((m) => {
                     improveCondition(m);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 15);
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 1);
                 });
                 return '豆まきとチョコで道場が大いに盛り上がりました！全員の調子向上、疲労度-15、気魄+1！';
             },
@@ -879,8 +951,8 @@
             effectsDesc: '🔥 全員の気魄 +3 ｜ 💪 腕力 +1 ｜ 🌟 主将の統率力覚醒！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 3);
-                    m.str = Math.min(STAT_HARD_MAX, (m.str || 10) + 1);
+                    applyCappedStatDelta(m, 'base', 'spi', 3);
+                    applyCappedStatDelta(m, 'base', 'str', 1);
                     improveCondition(m);
                 });
                 return '卒業生を胴上げで送り出し、伝統のバトンを受け継ぎました！全員の気魄+3、腕力+1、調子向上！';
@@ -911,7 +983,7 @@
                     target.condition = 'best';
                     if (!target.skills) target.skills = { men: 10, kote: 10, do: 10, tsuki: 8 };
                     const fav = target.favStance === 'jodan' ? 'men' : target.favStance === 'waki' ? 'do' : 'kote';
-                    target.skills[fav] = Math.min(STAT_HARD_MAX, target.skills[fav] + 3);
+                    applyCappedStatDelta(target, 'skill', fav, 3);
                     return `主将の温かい指導で【${target.name}】がスランプを完全に脱出！調子が【絶好調】になり、得意技が+3強化されました！`;
                 }
                 return '居残り稽古で部員の迷いが晴れました！';
@@ -964,8 +1036,8 @@
             effectsDesc: '🏃 全員の敏捷 +2 ｜ 💪 腕力 +2',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.agi = Math.min(STAT_HARD_MAX, (m.agi || 10) + 2);
-                    m.str = Math.min(STAT_HARD_MAX, (m.str || 10) + 2);
+                    applyCappedStatDelta(m, 'base', 'agi', 2);
+                    applyCappedStatDelta(m, 'base', 'str', 2);
                 });
                 return '助っ人部員考案のトレーニングで下半身と体幹が強化！全員の敏捷+2、腕力+2！';
             },
@@ -989,10 +1061,9 @@
             effectsDesc: '💪 腕力 +2 ｜ 🔥 気魄 +3 ｜ ⚔️ 面技術 +2',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.str = Math.min(STAT_HARD_MAX, (m.str || 10) + 2);
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 3);
-                    if (!m.skills) m.skills = { men: 10, kote: 10, do: 10, tsuki: 8 };
-                    m.skills.men = Math.min(STAT_HARD_MAX, m.skills.men + 2);
+                    applyCappedStatDelta(m, 'base', 'str', 2);
+                    applyCappedStatDelta(m, 'base', 'spi', 3);
+                    applyCappedStatDelta(m, 'skill', 'men', 2);
                 });
                 return '伝説のOB先輩から魂の猛稽古を受けました！全員の腕力+2、気魄+3、面技術+2！';
             },
@@ -1039,7 +1110,7 @@
             effectsDesc: '🔥 全員の気魄 +2 ｜ 🍵 疲労度 -10',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 2);
+                    applyCappedStatDelta(m, 'base', 'spi', 2);
                     m.fatigue = Math.max(0, (m.fatigue || 0) - 10);
                 });
                 return '静かな雨の座禅で不動心が研ぎ澄まされました！全員の気魄+2、疲労度-10！';
@@ -1062,7 +1133,7 @@
             effectsDesc: '🔥 部員全員の気魄 +2 ｜ 🌟 全員の調子が上昇！',
             apply: (state) => {
                 state.members.forEach((m) => {
-                    m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 2);
+                    applyCappedStatDelta(m, 'base', 'spi', 2);
                     improveCondition(m);
                 });
                 return '歴代先輩の熱い想いに触れ闘志が再燃！全員の気魄+2、調子が向上！';
@@ -1370,7 +1441,7 @@
         // 勝利時の追加ボーナス（全員の気魄+1 ＆ 調子アップ）
         if (isWin) {
             (ClubState.members || []).forEach((m) => {
-                m.spi = Math.min(STAT_HARD_MAX, (m.spi || 10) + 1);
+                applyCappedStatDelta(m, 'base', 'spi', 1);
                 improveCondition(m);
             });
         }
@@ -1526,101 +1597,125 @@
         }
     ];
 
-    // 部員の才能限界値の自動算出
-    function generateTalentCaps(archetype, isPlayer = false, isClubDual = false, talentTier = 'normal') {
-        let baseStr = 58 + Math.floor(Math.random() * 8);
-        let baseAgi = 58 + Math.floor(Math.random() * 8);
-        let baseSpi = 58 + Math.floor(Math.random() * 8);
-        let baseMen = 58 + Math.floor(Math.random() * 8);
-        let baseKote = 58 + Math.floor(Math.random() * 8);
-        let baseDo = 58 + Math.floor(Math.random() * 8);
-        let baseTsuki = 52 + Math.floor(Math.random() * 8);
+    // パラメータ別才能限界値（50〜99）の共通ジェネレータ
+    // 50までは誰でも稽古で上昇可能。51以上は各項目独立のべき乗分布（50 + round(49 * u^p)）で決定し、
+    // 選手ごとの明確な特徴（ばらつき）を生みつつ、極めて稀に偶然オール99の超天才が発生することも自然許容する。
+    function buildPowerLawTalentCaps(options = {}) {
+        const {
+            archId = 'allround',
+            favTechStat = null,
+            talentTier = 'normal',
+            isPlayer = false,
+            isClubDual = false,
+            dualClub = null,
+        } = options;
 
-        if (archetype) {
-            const id = archetype.id;
-            if (id === 'power') {
-                baseStr += 16;
-                baseMen += 14;
-                baseAgi -= 8;
-                baseTsuki -= 8;
-            } else if (id === 'speed') {
-                baseAgi += 16;
-                baseKote += 14;
-                baseStr -= 8;
-                baseDo -= 6;
-            } else if (id === 'spirit') {
-                baseSpi += 16;
-                baseDo += 14;
-                baseAgi -= 6;
-            } else if (id === 'tsuki') {
-                baseTsuki += 20;
-                baseAgi += 8;
-                baseDo -= 8;
-            } else if (id === 'counter') {
-                baseDo += 16;
-                baseSpi += 10;
-                baseMen -= 8;
-            } else if (id === 'allround') {
-                baseStr += 8;
-                baseAgi += 8;
-                baseSpi += 8;
-                baseMen += 8;
-                baseKote += 8;
-                baseDo += 8;
-            } else if (id === 'talent') {
-                baseStr += 18;
-                baseAgi += 18;
-                baseSpi += 18;
-                baseMen += 18;
-                baseKote += 18;
-                baseDo += 18;
-                baseTsuki += 18;
-            }
-        }
+        const ALL_KEYS = ['str', 'agi', 'spi', 'men', 'kote', 'do', 'tsuki'];
 
-        if (isPlayer) {
-            baseStr = Math.max(baseStr, 74 + Math.floor(Math.random() * 6));
-            baseAgi = Math.max(baseAgi, 74 + Math.floor(Math.random() * 6));
-            baseSpi = Math.max(baseSpi, 74 + Math.floor(Math.random() * 6));
-            baseMen = Math.max(baseMen, 72 + Math.floor(Math.random() * 6));
-            baseKote = Math.max(baseKote, 72 + Math.floor(Math.random() * 6));
-            baseDo = Math.max(baseDo, 72 + Math.floor(Math.random() * 6));
-            baseTsuki = Math.max(baseTsuki, 68 + Math.floor(Math.random() * 6));
-        }
-
-        if (!isClubDual) {
-            const tierCapBonus = talentTier === 'prodigy' ? 16 : (talentTier === 'elite' ? 8 : 0);
-            if (tierCapBonus > 0) {
-                baseStr += tierCapBonus;
-                baseAgi += tierCapBonus;
-                baseSpi += tierCapBonus;
-                baseMen += tierCapBonus;
-                baseKote += tierCapBonus;
-                baseDo += tierCapBonus;
-                baseTsuki += tierCapBonus;
-            }
-        }
+        // アーキタイプに応じたスロット配分（ace / strong / normal / weak）
+        let aceKeys = [];
+        let strongKeys = [];
+        let weakKeys = [];
 
         if (isClubDual) {
-            baseStr = Math.min(baseStr, 48 + Math.floor(Math.random() * 6));
-            baseAgi = Math.min(baseAgi, 48 + Math.floor(Math.random() * 6));
-            baseSpi = Math.min(baseSpi, 48 + Math.floor(Math.random() * 6));
-            baseMen = Math.min(baseMen, 48 + Math.floor(Math.random() * 6));
-            baseKote = Math.min(baseKote, 48 + Math.floor(Math.random() * 6));
-            baseDo = Math.min(baseDo, 48 + Math.floor(Math.random() * 6));
-            baseTsuki = Math.min(baseTsuki, 45 + Math.floor(Math.random() * 6));
+            if (dualClub === '陸上部') { aceKeys = ['agi', 'kote']; weakKeys = ['str', 'do']; }
+            else if (dualClub === '柔道部') { aceKeys = ['str', 'men']; weakKeys = ['agi', 'tsuki']; }
+            else if (dualClub === '野球部') { aceKeys = ['str', 'tsuki']; weakKeys = ['kote', 'do']; }
+            else if (dualClub === '卓球部') { aceKeys = ['agi', 'kote']; weakKeys = ['str', 'men']; }
+            else if (dualClub === '吹奏楽部') { aceKeys = ['spi', 'do']; weakKeys = ['str', 'tsuki']; }
+            else if (dualClub === '将棋部') { aceKeys = ['spi', 'do']; weakKeys = ['str', 'agi']; }
+            else { aceKeys = ['agi']; weakKeys = ['tsuki']; }
+        } else if (archId === 'power') {
+            aceKeys = ['str', 'men'];
+            strongKeys = ['spi'];
+            weakKeys = ['agi', 'tsuki'];
+        } else if (archId === 'speed') {
+            aceKeys = ['agi', 'kote'];
+            strongKeys = ['men'];
+            weakKeys = ['str', 'do'];
+        } else if (archId === 'spirit') {
+            aceKeys = ['spi', 'do'];
+            strongKeys = ['tsuki'];
+            weakKeys = ['agi', 'kote'];
+        } else if (archId === 'tsuki') {
+            aceKeys = ['tsuki'];
+            strongKeys = ['agi', 'spi'];
+            weakKeys = ['men', 'do'];
+        } else if (archId === 'counter') {
+            aceKeys = ['do', 'spi'];
+            strongKeys = ['kote'];
+            weakKeys = ['men', 'str'];
+        } else if (archId === 'talent') {
+            // 大器晩成・原石型：ランダムに2項目が最得意、2項目が準得意（毎回異なる個性）
+            const shuffled = [...ALL_KEYS].sort(() => Math.random() - 0.5);
+            aceKeys = shuffled.slice(0, 2);
+            strongKeys = shuffled.slice(2, 4);
+            weakKeys = [];
+        } else {
+            // 万能バランス型：極端な苦手は作らず、ランダムに1〜2項目だけ準得意寄りにして自然な凹凸を付与
+            const shuffled = [...ALL_KEYS].sort(() => Math.random() - 0.5);
+            strongKeys = shuffled.slice(0, 3);
+            weakKeys = [];
         }
 
-        const capCeiling = talentTier === 'prodigy' ? 99 : (talentTier === 'elite' ? 95 : 90);
+        // 得意技の必要ステータスは最得意スロットに組み込み、奥義覚醒の道を開く
+        if (favTechStat && ALL_KEYS.includes(favTechStat) && !aceKeys.includes(favTechStat)) {
+            aceKeys = [...aceKeys, favTechStat];
+            strongKeys = strongKeys.filter((k) => k !== favTechStat);
+            weakKeys = weakKeys.filter((k) => k !== favTechStat);
+        }
+
+        // 素質区分ごとのべき乗指数（小さいほど80〜99が出やすく、大きいほど50付近に集まりやすい。人工的天井カットなし）
+        const effectiveTier = isClubDual
+            ? 'dual'
+            : (isPlayer && talentTier === 'normal' ? 'elite' : talentTier);
+
+        const EXPONENT_TABLE = {
+            prodigy: { ace: 0.85, strong: 1.35, normal: 1.85, weak: 2.60 },
+            elite:   { ace: 1.25, strong: 1.90, normal: 2.50, weak: 3.40 },
+            normal:  { ace: 1.90, strong: 2.70, normal: 3.60, weak: 4.60 },
+            dual:    { ace: 2.10, strong: 3.20, normal: 4.40, weak: 5.20 },
+        };
+        const expSet = EXPONENT_TABLE[effectiveTier] || EXPONENT_TABLE.normal;
+
+        const span = STAT_HARD_MAX - UNIVERSAL_STAT_FLOOR_CAP; // 49 (50..99)
+        const result = {};
+        ALL_KEYS.forEach((key) => {
+            let slot = 'normal';
+            if (aceKeys.includes(key)) slot = 'ace';
+            else if (strongKeys.includes(key)) slot = 'strong';
+            else if (weakKeys.includes(key)) slot = 'weak';
+
+            const p = expSet[slot];
+            const u = Math.random();
+            const cap = UNIVERSAL_STAT_FLOOR_CAP + Math.round(span * Math.pow(u, p));
+            result[key] = Math.min(STAT_HARD_MAX, Math.max(UNIVERSAL_STAT_FLOOR_CAP, cap));
+        });
+
+        return result;
+    }
+
+    // 部員の才能限界値の自動算出（自校部員用フォーマット: { str, agi, spi, skills: { men, kote, do, tsuki } }）
+    function generateTalentCaps(archetype, isPlayer = false, isClubDual = false, talentTier = 'normal', dualClub = null) {
+        const archId = archetype ? archetype.id : 'allround';
+        const favTechStat = (archetype && archetype.specialTechnique && RIVAL_REQ_STAT_MAP[archetype.specialTechnique]) || null;
+        const flat = buildPowerLawTalentCaps({
+            archId,
+            favTechStat,
+            talentTier,
+            isPlayer,
+            isClubDual,
+            dualClub,
+        });
         return {
-            str: Math.min(capCeiling, Math.max(40, baseStr)),
-            agi: Math.min(capCeiling, Math.max(40, baseAgi)),
-            spi: Math.min(capCeiling, Math.max(40, baseSpi)),
+            str: flat.str,
+            agi: flat.agi,
+            spi: flat.spi,
             skills: {
-                men: Math.min(capCeiling, Math.max(40, baseMen)),
-                kote: Math.min(capCeiling, Math.max(40, baseKote)),
-                do: Math.min(capCeiling, Math.max(40, baseDo)),
-                tsuki: Math.min(capCeiling, Math.max(38, baseTsuki)),
+                men: flat.men,
+                kote: flat.kote,
+                do: flat.do,
+                tsuki: flat.tsuki,
             }
         };
     }
@@ -2033,7 +2128,7 @@
             tsuki: Math.max(2, 5 + grade * 2 + (skMod.tsuki || 0)),
         };
 
-        const talentCaps = generateTalentCaps(null, false, true);
+        const talentCaps = generateTalentCaps(null, false, true, 'normal', tpl.club);
         const growthRates = generateGrowthRates(null, false, true, tpl);
         const gRateVals = Object.values(growthRates);
         const avgGrowthRate = Math.round((gRateVals.reduce((s, v) => s + v, 0) / gRateVals.length) * 100) / 100;
@@ -2192,6 +2287,7 @@
         currentMatchData: null,      // 進行中の大会試合
         selectedSpecialTargetId: null, // 前回選択した特別指導対象部員ID
         selectedPracticeMenu: null,    // 現在選択中の練習メニュー (クリック後に 'basics' | 'suburi' | 'kakari' | 'zazen' | 'rest' | 'special')
+        autoRestThreshold: 60,          // 疲労自動休養しきい値（0=OFF / 50 / 60 / 70）
         isPracticeExecuting: false,     // 稽古演出中フラグ
         executingPracticeMotion: null,  // 実行演出中の稽古モーション
         practiceExecutionStartTime: 0,  // 稽古クリック時の開始時刻（得意構えからの始動用）
@@ -2206,6 +2302,7 @@
         captainAutoMode: false,      // 全国制覇特典：主将の試合も自動化（オート観戦・即時判定）フラグ
         quickSpecialMode: 'manual',  // クイック特訓モード（'manual' | 'spectate' | 'instant'）
         eventHistoryByYear: {},      // 年度ごとのイベント発生履歴 { [year]: [eventId, ...] } （1年に同一イベントは最大1回）
+        talentCapVersion: TALENT_CAP_SYSTEM_VERSION, // 才能限界値システムバージョン
         history: [],                 // 歴代年表 [{ year, captainName, districtResult, nationalResult, interhighDistrictResult, interhighNationalResult }]
         stats: {
             district: { win: 0, runnerUp: 0, best4: 0, best8: 0, total: 0 },
@@ -2262,6 +2359,7 @@
                 currentMatchData: ClubState.currentMatchData,
                 selectedSpecialTargetId: ClubState.selectedSpecialTargetId,
                 selectedPracticeMenu: ClubState.selectedPracticeMenu,
+                autoRestThreshold: Number(ClubState.autoRestThreshold) || 0,
                 memberGridScrollLeft: ClubState.memberGridScrollLeft,
                 dashboardScrollY: ClubState.dashboardScrollY || 0,
                 isRestPosture: !!ClubState.isRestPosture,
@@ -2269,6 +2367,7 @@
                 captainAutoMode: !!ClubState.captainAutoMode,
                 lastRetiredSeniors: ClubState.lastRetiredSeniors,
                 eventHistoryByYear: ClubState.eventHistoryByYear || {},
+                talentCapVersion: ClubState.talentCapVersion || TALENT_CAP_SYSTEM_VERSION,
                 history: ClubState.history,
                 stats: ClubState.stats,
             };
@@ -2381,12 +2480,18 @@
             }
             ClubState.selectedSpecialTargetId = data.selectedSpecialTargetId || null;
             if (data.selectedPracticeMenu) ClubState.selectedPracticeMenu = data.selectedPracticeMenu;
+            ClubState.autoRestThreshold = (typeof data.autoRestThreshold === 'number' && [0, 50, 60, 70].includes(data.autoRestThreshold)) ? data.autoRestThreshold : 60;
             ClubState.memberGridScrollLeft = typeof data.memberGridScrollLeft === 'number' ? data.memberGridScrollLeft : -1;
             ClubState.dashboardScrollY = typeof data.dashboardScrollY === 'number' ? data.dashboardScrollY : 0;
             ClubState.isRestPosture = !!data.isRestPosture;
             ClubState.captainAutoMode = !!data.captainAutoMode;
             ClubState.lastRetiredSeniors = data.lastRetiredSeniors || null;
             ClubState.eventHistoryByYear = (data && data.eventHistoryByYear && typeof data.eventHistoryByYear === 'object') ? data.eventHistoryByYear : {};
+            ClubState.talentCapVersion = Number(data.talentCapVersion) || 0;
+            if (ClubState.talentCapVersion < TALENT_CAP_SYSTEM_VERSION) {
+                migrateTalentCapsToV2();
+                ClubState.talentCapVersion = TALENT_CAP_SYSTEM_VERSION;
+            }
             if (Array.isArray(data.history)) ClubState.history = data.history;
             if (data.stats) {
                 ClubState.stats = data.stats;
@@ -2731,6 +2836,7 @@
         ClubState.currentMatchData = null;
         ClubState.selectedSpecialTargetId = null;
         ClubState.selectedPracticeMenu = null;
+        ClubState.autoRestThreshold = 60;
         ClubState.isPracticeExecuting = false;
         ClubState.executingPracticeMotion = null;
         ClubState.practiceExecutionStartTime = 0;
@@ -3425,16 +3531,64 @@
         });
     }
 
-    // 部員各自の個別設定練習を一斉適用（相互特訓ペアにも対応）
+    // 疲労自動休養（オートレスト）＆ 手動休養後の自動復帰ヘルパー
+    const AUTO_REST_RETURN_THRESHOLD = 20;
+
+    function shouldAutoRest(member) {
+        const th = Number(ClubState.autoRestThreshold) || 0;
+        if (th <= 0 || !member) return false;
+        return (member.fatigue || 0) >= th;
+    }
+
+    function isRestorablePracticeId(practiceId) {
+        if (!practiceId || practiceId === 'rest' || getSpecialPartnerId(practiceId)) return false;
+        return PRACTICE_MENUS.some((p) => p.id === practiceId);
+    }
+
+    function assignMemberRestWithReturn(member) {
+        if (!member) return;
+        if (isRestorablePracticeId(member.assignedPractice)) {
+            member.restReturnPractice = member.assignedPractice;
+        } else if (member.assignedPractice !== 'rest') {
+            member.restReturnPractice = null;
+        }
+        member.assignedPractice = 'rest';
+    }
+
+    function getPracticeShortLabel(practiceId) {
+        const menu = PRACTICE_MENUS.find((p) => p.id === practiceId);
+        if (!menu) return '素振り・面打ち';
+        return `${menu.icon} ${menu.name}`;
+    }
+
+    function buildMemberPracticeNoticeHtml(member) {
+        if (!member) return '';
+        const cur = member.assignedPractice || 'suburi';
+        const th = Number(ClubState.autoRestThreshold) || 0;
+        if (cur !== 'rest' && shouldAutoRest(member)) {
+            return `<div class="auto-rest-notice-pill" title="疲労度が自動休養しきい値(${th}%)以上のため、担当稽古を保持したまま今週は自動で休養します">🍵 今週は自動休養（疲労${member.fatigue || 0}% ≥ ${th}%）</div>`;
+        }
+        if (cur === 'rest' && isRestorablePracticeId(member.restReturnPractice)) {
+            const label = getPracticeShortLabel(member.restReturnPractice);
+            return `<div class="rest-return-notice-pill" title="疲労度が${AUTO_REST_RETURN_THRESHOLD}%以下になると自動で元の稽古メニューへ復帰します">↩️ 疲労${AUTO_REST_RETURN_THRESHOLD}%以下で【${escapeHtml(label)}】へ復帰</div>`;
+        }
+        return '';
+    }
+
+    // 部員各自の個別設定練習を一斉適用（相互特訓ペア・自動休養・休養後自動復帰に対応）
     // ───────────────────────────────────────────
     function applyAssignedPracticesForMembers(membersList) {
-        if (!membersList || membersList.length === 0) return { hadExhaustedMember: false, specialPairLogs: [] };
+        if (!membersList || membersList.length === 0) {
+            return { hadExhaustedMember: false, specialPairLogs: [], autoRestNames: [], returnedLogs: [] };
+        }
         let hadExhaustedMember = false;
         const specialPairLogs = [];
+        const autoRestNames = [];
+        const returnedLogs = [];
         const memberMap = new Map(membersList.map((m) => [m.id, m]));
         const processedIds = new Set();
 
-        // 1. 有効な相互特訓ペア (A <-> B) を一斉に実行
+        // 1. 有効な相互特訓ペア (A <-> B) を一斉に実行（どちらかが自動休養対象の場合は今週のみ特訓見送り）
         membersList.forEach((mA) => {
             if (processedIds.has(mA.id)) return;
             const partnerId = getSpecialPartnerId(mA.assignedPractice);
@@ -3442,6 +3596,10 @@
             const mB = memberMap.get(partnerId);
             if (!mB || mB.id === mA.id || processedIds.has(mB.id)) return;
             if (getSpecialPartnerId(mB.assignedPractice) !== mA.id) return;
+
+            if (shouldAutoRest(mA) || shouldAutoRest(mB)) {
+                return; // 通常稽古フェーズへ流す（疲労者は自動休養、相手は今週のみ通常稽古）
+            }
 
             processedIds.add(mA.id);
             processedIds.add(mB.id);
@@ -3490,11 +3648,12 @@
             specialPairLogs.push(`🤝【特訓:${mA.name}⚔️${mB.name}】${mA.name}(${fmt(aGrowth, gainsA)}) / ${mB.name}(${fmt(bGrowth, gainsB)})`);
         });
 
-        // 2. 通常稽古メンバーへ各自のメニューを適用
+        // 2. 通常稽古メンバーへ各自のメニューを適用（自動休養＆手動休養後の自動復帰対応）
         membersList.forEach((m) => {
             if (processedIds.has(m.id)) return;
             const rawId = m.assignedPractice || 'suburi';
-            const pId = getSpecialPartnerId(rawId) ? 'suburi' : rawId;
+            const isAutoResting = (rawId !== 'rest') && shouldAutoRest(m);
+            const pId = isAutoResting ? 'rest' : (getSpecialPartnerId(rawId) ? 'suburi' : rawId);
             const pMenu = PRACTICE_MENUS.find((p) => p.id === pId) || PRACTICE_MENUS[0];
             if ((m.fatigue || 0) >= 100 && pMenu.fatigueCost > 0) {
                 hadExhaustedMember = true;
@@ -3503,8 +3662,18 @@
             m.fatigue = Math.min(100, Math.max(0, (m.fatigue || 0) + pMenu.fatigueCost));
             if (m.fatigue >= 80 && Math.random() < 0.6) dropCondition(m);
             else if (m.fatigue === 0 && Math.random() < 0.3) improveCondition(m);
+
+            if (isAutoResting) {
+                autoRestNames.push(m.name);
+            } else if (m.assignedPractice === 'rest' && isRestorablePracticeId(m.restReturnPractice) && m.fatigue <= AUTO_REST_RETURN_THRESHOLD) {
+                const nextPractice = m.restReturnPractice;
+                m.assignedPractice = nextPractice;
+                m.restReturnPractice = null;
+                const nextMenu = PRACTICE_MENUS.find((p) => p.id === nextPractice);
+                returnedLogs.push(`${m.name}→${nextMenu ? nextMenu.name : nextPractice}`);
+            }
         });
-        return { hadExhaustedMember, specialPairLogs };
+        return { hadExhaustedMember, specialPairLogs, autoRestNames, returnedLogs };
     }
 
     // ───────────────────────────────────────────
@@ -3574,10 +3743,12 @@
                 logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】主将が${target.name}へマンツーマン特別指導を実施！${target.name}の全能力を鍛え上げました！${dualText}${othersText}${exhaustWarn}`;
             }
         } else if (isIndividual) {
-            const { hadExhaustedMember, specialPairLogs } = applyAssignedPracticesForMembers(ClubState.members);
+            const { hadExhaustedMember, specialPairLogs, autoRestNames, returnedLogs } = applyAssignedPracticesForMembers(ClubState.members);
             const exhaustWarn = hadExhaustedMember ? ' ⚠️過度の疲労（100%）を抱えた部員の能力が低下しました！' : '';
             const pairSummary = (specialPairLogs && specialPairLogs.length > 0) ? ` ${specialPairLogs.join(' ')}` : '';
-            logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】各自の個別稽古を一斉実施！それぞれの課題に取り組み心技体を鍛えました。${pairSummary}${exhaustWarn}`;
+            const autoRestSummary = (autoRestNames && autoRestNames.length > 0) ? ` 🍵自動休養: ${autoRestNames.join('・')}` : '';
+            const returnSummary = (returnedLogs && returnedLogs.length > 0) ? ` ↩️休養復帰: ${returnedLogs.join(' / ')}` : '';
+            logEntry = `【${ClubState.year}年目 ${ClubState.month}月${ClubState.week}週】各自の個別稽古を一斉実施！それぞれの課題に取り組み心技体を鍛えました。${pairSummary}${autoRestSummary}${returnSummary}${exhaustWarn}`;
         } else {
             // 全体稽古メニューが選択された場合は、全員の個別稽古設定を同期した上で一斉適用
             ClubState.members.forEach((m) => {
@@ -3682,7 +3853,7 @@
         setTimeout(() => {
             ClubState.isPracticeExecuting = false;
             ClubState.executingPracticeMotion = null;
-            ClubState.selectedPracticeMenu = null; // 未選択状態に戻す
+            ClubState.selectedPracticeMenu = null;
             ClubState.specialPracticeAttacks = null;
             ClubState.isRestPosture = false;
 
@@ -3808,26 +3979,23 @@
         const firstname = getRandomItem(FIRSTNAMES);
         const fullName = `${surname} ${firstname}`;
 
-        // 素質区分に応じた初期値・才能限界・成長率・体力上限
-        let initStatBase, initSkillBase, capMin, capMax, rateMin, rateMax, hpInit, hpCap;
+        // 素質区分に応じた初期値・成長率・体力上限（才能限界はべき乗分布で50〜99を各項目独立抽選）
+        let initStatBase, initSkillBase, rateMin, rateMax, hpInit, hpCap;
         if (talentTier === 'prodigy') {
             initStatBase = 21;
             initSkillBase = 19;
-            capMin = 86; capMax = 99;
             rateMin = 1.22; rateMax = 1.52;
             hpInit = 3 + Math.floor(Math.random() * 2); // 3-4
             hpCap = 8 + (arch.hpBonus > 0 ? 1 : (Math.random() < 0.45 ? 1 : 0)); // 8-9
         } else if (talentTier === 'elite') {
             initStatBase = 16;
             initSkillBase = 14;
-            capMin = 68; capMax = 88;
             rateMin = 0.98; rateMax = 1.26;
             hpInit = 2 + Math.floor(Math.random() * 2); // 2-3
             hpCap = 6 + (arch.hpBonus > 0 ? 2 : (Math.random() < 0.5 ? 2 : 1)); // 7-8
         } else {
             initStatBase = 12;
             initSkillBase = 10;
-            capMin = 50; capMax = 74;
             rateMin = 0.74; rateMax = 1.06;
             hpInit = 2 + Math.floor(Math.random() * 2); // 2-3
             hpCap = 5 + (arch.hpBonus > 0 ? 2 : (Math.random() < 0.4 ? 2 : 1)); // 6-7
@@ -3835,24 +4003,28 @@
 
         const randRange = (min, max) => min + Math.random() * (max - min);
         const b = arch.bias;
-        const makeCap = (biasVal) => Math.min(99, Math.max(40, Math.round(randRange(capMin, capMax) + biasVal * 0.45)));
         const makeRate = (biasVal) => {
             const raw = randRange(rateMin, rateMax) + (biasVal * 0.015);
             return Math.round(Math.min(1.65, Math.max(0.50, raw)) * 100) / 100;
         };
 
+        const flatCaps = buildPowerLawTalentCaps({
+            archId: arch.id,
+            favTechStat: favTechStat,
+            talentTier: talentTier,
+            isPlayer: false,
+            isClubDual: false,
+        });
         const talentCaps = {
-            str: makeCap(b.str),
-            agi: makeCap(b.agi),
-            spi: makeCap(b.spi),
-            men: makeCap(b.men),
-            kote: makeCap(b.kote),
-            do: makeCap(b.do),
-            tsuki: makeCap(b.tsuki),
+            str: flatCaps.str,
+            agi: flatCaps.agi,
+            spi: flatCaps.spi,
+            men: flatCaps.men,
+            kote: flatCaps.kote,
+            do: flatCaps.do,
+            tsuki: flatCaps.tsuki,
             hp: Math.min(9, Math.max(5, hpCap)),
         };
-        // 得意技の才能限界を優遇
-        talentCaps[favTechStat] = Math.min(99, talentCaps[favTechStat] + (talentTier === 'prodigy' ? 6 : 4));
 
         const growthRates = {
             str: makeRate(b.str),
@@ -3918,20 +4090,13 @@
         const baseGainPerWeek = 0.56;
 
         const applyGain = (curVal, capVal, rateVal, mult = 1.0) => {
-            if (curVal >= STAT_HARD_MAX) return STAT_HARD_MAX;
-            let expected = baseGainPerWeek * (rateVal || 1.0) * mult * weeks;
-            // 才能限界到達後は成長率が 0.35倍 に減衰
-            if (capVal && curVal >= capVal) {
-                expected *= 0.35;
-            } else if (capVal && curVal + expected > capVal) {
-                const under = capVal - curVal;
-                const over = (expected - under) * 0.35;
-                expected = under + over;
-            }
+            const capLimit = Math.min(STAT_HARD_MAX, Math.max(UNIVERSAL_STAT_FLOOR_CAP, Math.round(capVal || UNIVERSAL_STAT_FLOOR_CAP)));
+            if (curVal >= capLimit) return curVal;
+            const expected = baseGainPerWeek * (rateVal || 1.0) * mult * weeks;
             const whole = Math.floor(expected);
             const frac = expected - whole;
             const add = whole + (Math.random() < frac ? 1 : 0);
-            return Math.min(STAT_HARD_MAX, curVal + add);
+            return Math.min(capLimit, curVal + add);
         };
 
         statKeys.forEach((k) => {
@@ -4089,6 +4254,67 @@
                 }
             }
         });
+    }
+
+    // ロード時の既存セーブ向けマイグレーション（才能限界値ハードキャップ＆個性化v2）
+    // ・他校選手：新べき乗分布で talentCaps を再生成し、現在値が新上限を超えていればクランプしてオール99過多を解消
+    // ・自校部員：新べき乗分布で talentCaps を再生成（既存育成済みの現在値は下げずに保護）
+    function migrateTalentCapsToV2() {
+        const baseKeys = ['str', 'agi', 'spi'];
+        const skillKeys = ['men', 'kote', 'do', 'tsuki'];
+
+        if (Array.isArray(ClubState.rivalSchools)) {
+            ClubState.rivalSchools.forEach((school) => {
+                (school.members || []).forEach((m) => {
+                    const favTechStat = RIVAL_REQ_STAT_MAP[m.specialTechnique] || 'men';
+                    const flatCaps = buildPowerLawTalentCaps({
+                        archId: m.archetypeId || 'allround',
+                        favTechStat: favTechStat,
+                        talentTier: m.talentTier || 'normal',
+                        isPlayer: false,
+                        isClubDual: false,
+                    });
+                    const oldHpCap = (m.talentCaps && m.talentCaps.hp) || (m.talentTier === 'prodigy' ? 9 : (m.talentTier === 'elite' ? 8 : 7));
+                    m.talentCaps = {
+                        str: flatCaps.str,
+                        agi: flatCaps.agi,
+                        spi: flatCaps.spi,
+                        men: flatCaps.men,
+                        kote: flatCaps.kote,
+                        do: flatCaps.do,
+                        tsuki: flatCaps.tsuki,
+                        hp: oldHpCap,
+                    };
+                    baseKeys.forEach((k) => {
+                        if (typeof m[k] === 'number' && m[k] > m.talentCaps[k]) {
+                            m[k] = m.talentCaps[k];
+                        }
+                    });
+                    if (!m.skills) m.skills = { men: 20, kote: 20, do: 20, tsuki: 20 };
+                    skillKeys.forEach((k) => {
+                        if (typeof m.skills[k] === 'number' && m.skills[k] > m.talentCaps[k]) {
+                            m.skills[k] = m.talentCaps[k];
+                        }
+                    });
+                });
+            });
+        }
+
+        if (Array.isArray(ClubState.members)) {
+            ClubState.members.forEach((m) => {
+                const arch = MEMBER_ARCHETYPES.find((a) => a.id === m.archetypeId) || null;
+                const newCaps = generateTalentCaps(arch, !!m.isPlayer, !!m.isClubDual, m.talentTier || 'normal', m.originalClub || null);
+                // 既存の自校部員は、プレイヤーが既に育てた現在値を下げないように保護
+                baseKeys.forEach((k) => {
+                    newCaps[k] = Math.min(STAT_HARD_MAX, Math.max(newCaps[k], m[k] || 0));
+                });
+                if (!m.skills) m.skills = { men: 10, kote: 10, do: 10, tsuki: 8 };
+                skillKeys.forEach((k) => {
+                    newCaps.skills[k] = Math.min(STAT_HARD_MAX, Math.max(newCaps.skills[k], m.skills[k] || 0));
+                });
+                m.talentCaps = newCaps;
+            });
+        }
     }
 
     // ロード時のデータ正規化（欠損プロパティの補完）
@@ -7195,9 +7421,21 @@
             return null; // 他の選手は得意な構えで待機
         }
 
-        // 個別稽古一斉実行時：各部員の assignedPractice に応じたモーションを再生
+        // 個別稽古一斉実行時：各部員の assignedPractice（自動休養対象時は休養）に応じたモーションを再生
         if (menuId === 'individual') {
-            const pId = member.assignedPractice || 'suburi';
+            const rawId = member.assignedPractice || 'suburi';
+            let pId = rawId;
+            if (rawId !== 'rest' && shouldAutoRest(member)) {
+                pId = 'rest';
+            } else {
+                const partnerId = getSpecialPartnerId(rawId);
+                if (partnerId) {
+                    const partner = (ClubState.members || []).find((item) => item.id === partnerId);
+                    if (partner && shouldAutoRest(partner)) {
+                        pId = 'suburi';
+                    }
+                }
+            }
             if (getSpecialPartnerId(pId)) {
                 const now = (typeof timeNow === 'number') ? timeNow : ((typeof window !== 'undefined' && window.performance && window.performance.now) ? window.performance.now() : Date.now());
                 const elapsed = Math.max(0, (now - (ClubState.practiceExecutionStartTime || now)) / 1000);
@@ -7248,7 +7486,10 @@
         }
         switch (motion) {
             case 'basics': return '🏃 すり足稽古';
-            case 'suburi': return '⚔️ 素振り打ち込み';
+            case 'suburi': return '⚔️ 素振り・面打ち';
+            case 'kote': return '⚡ 小手打ち稽古';
+            case 'do': return '🌀 胴打ち稽古';
+            case 'tsuki': return '🎯 突き稽古';
             case 'kakari': return '🔥 掛かり稽古';
             case 'zazen': return '🧘 蹲踞';
             case 'rest': return '🍵 蹲踞・納刀休養';
@@ -7739,29 +7980,45 @@
     // 一括指示ヘルプ案内情報 & ライブ表示コントローラー
     // ───────────────────────────────────────────
     const QUICK_ASSIGN_HELP = {
-        suburi: {
-            title: '⚔️ 素振り・基本打ち込み',
-            desc: '竹刀を振り込み、面のキレと打突を鍛える。面が大幅向上（腕力・小手・突きも上昇）。疲労【中】(+15%)'
-        },
         basics: {
             title: '🏃 すり足・基礎体力',
-            desc: '足さばきと持久力を強化。敏捷・体力が向上。小手も上昇。疲労【小】(+10%)'
+            desc: '足さばきと持久力を強化。敏捷が大きく向上＋体力アップ。疲労【小】(+10%)'
+        },
+        suburi: {
+            title: '⚔️ 素振り・面打ち',
+            desc: '竹刀を振り込み、面のキレと腕力を鍛える。面が大幅向上＋腕力アップ。疲労【中】(+14%)'
+        },
+        kote: {
+            title: '⚡ 小手打ち・出ばな',
+            desc: '相手の起こりを捉える鋭い小手打ちを反復。小手が大幅向上＋敏捷アップ。疲労【中】(+14%)'
+        },
+        do: {
+            title: '🌀 胴打ち・抜き胴',
+            desc: '鋭い体さばきと冴えのある胴打ちを磨く。胴が大幅向上＋腕力・敏捷アップ。疲労【中】(+14%)'
+        },
+        tsuki: {
+            title: '🎯 諸手突き・間合い',
+            desc: '一瞬の踏み込みで喉元を貫く突きを鍛錬。突きが大幅向上＋敏捷アップ。疲労【中】(+15%)'
         },
         kakari: {
             title: '🔥 追い込み・掛かり稽古',
-            desc: '息を極限まで切らして打ち込む猛稽古。面・胴・突きなど技全般と体力が大幅向上。疲労【大】(+24%)'
+            desc: '息を極限まで切らして打ち込む猛稽古。全技（面・小手・胴・突き）と体力・敏捷・気魄を総合強化。疲労【大】(+25%)'
         },
         zazen: {
             title: '🧘 座禅・見取り稽古',
-            desc: '精神を研ぎ澄まし気魄を鍛える。見取り稽古で技の閃き（面・小手・胴・突き）＋調子アップ・疲労回復(-15%)'
+            desc: '精神を研ぎ澄まし気魄を大きく鍛える。見取り稽古で技の閃き（4技ランダム）＋調子アップ・疲労回復(-15%)'
         },
         fatigued_rest: {
             title: '🍵 疲労者(60%↑)休養',
-            desc: '疲労度60%以上の部員のみ、疲労を完全に抜く【休養】に一括設定します。'
+            desc: '疲労度60%以上の部員を【休養】へ一括設定します（元の稽古を記憶し、疲労20%以下で自動復帰）。'
+        },
+        auto_rest: {
+            title: '⚙️ 疲労自動休養（オートレスト）',
+            desc: '設定しきい値以上の疲労がある部員は、担当稽古を変えずにその週だけ自動で休養（-45%）を実行します。'
         },
         rest: {
             title: '🍵 休養・道具手入れ',
-            desc: '疲労を完全に抜き、竹刀と防具を手入れして英気を養う。疲労【大幅回復】(-45%)'
+            desc: '疲労を完全に抜き、竹刀と防具を手入れして英気を養う。疲労【大幅回復】(-45%)（元の稽古は疲労20%以下で自動復帰）'
         }
     };
 
@@ -7974,14 +8231,18 @@
                 <div class="member-practice-assign-row">
                     <span class="assign-label">🥋 稽古:</span>
                     <select class="sel-member-practice" data-member-id="${targetMember.id}" onchange="window.KendoClub.setMemberPractice('${targetMember.id}', this.value)" title="${escapeHtml(targetMember.name)}の個別稽古メニューを変更">
-                        <option value="suburi" ${cur === 'suburi' ? 'selected' : ''}>⚔️ 素振り (面・腕力)</option>
-                        <option value="basics" ${cur === 'basics' ? 'selected' : ''}>🏃 すり足 (敏捷・小手)</option>
-                        <option value="kakari" ${cur === 'kakari' ? 'selected' : ''}>🔥 掛かり (技全般・体)</option>
+                        <option value="basics" ${cur === 'basics' ? 'selected' : ''}>🏃 すり足 (敏捷・体力)</option>
+                        <option value="suburi" ${cur === 'suburi' ? 'selected' : ''}>⚔️ 面打ち (面・腕力)</option>
+                        <option value="kote" ${cur === 'kote' ? 'selected' : ''}>⚡ 小手打ち (小手・敏捷)</option>
+                        <option value="do" ${cur === 'do' ? 'selected' : ''}>🌀 胴打ち (胴・腕力/敏捷)</option>
+                        <option value="tsuki" ${cur === 'tsuki' ? 'selected' : ''}>🎯 突き (突き・敏捷)</option>
+                        <option value="kakari" ${cur === 'kakari' ? 'selected' : ''}>🔥 掛かり (全技・体/気)</option>
                         <option value="zazen" ${cur === 'zazen' ? 'selected' : ''}>🧘 座禅 (気魄・閃き)</option>
                         <option value="rest" ${cur === 'rest' ? 'selected' : ''}>🍵 休養 (疲労回復)</option>
                         ${specialOptionsHtml}
                     </select>
                 </div>
+                <div class="member-practice-notice-slot" data-member-id="${targetMember.id}">${buildMemberPracticeNoticeHtml(targetMember)}</div>
             `;
         };
 
@@ -8350,15 +8611,30 @@
                             <div class="quick-assign-bar">
                                 <span class="quick-assign-label">⚡ 一括:</span>
                                 <button type="button" class="btn-quick-assign" 
-                                        onclick="window.KendoClub.setAllMembersPractice('suburi')" 
-                                        onmouseenter="window.KendoClub.showQuickAssignHelp('suburi')" 
-                                        onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
-                                        title="全部員の担当稽古を【素振り】に一括設定">⚔️ 素振り</button>
-                                <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('basics')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('basics')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
                                         title="全部員の担当稽古を【すり足】に一括設定">🏃 すり足</button>
+                                <button type="button" class="btn-quick-assign" 
+                                        onclick="window.KendoClub.setAllMembersPractice('suburi')" 
+                                        onmouseenter="window.KendoClub.showQuickAssignHelp('suburi')" 
+                                        onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
+                                        title="全部員の担当稽古を【素振り・面打ち】に一括設定">⚔️ 面打ち</button>
+                                <button type="button" class="btn-quick-assign" 
+                                        onclick="window.KendoClub.setAllMembersPractice('kote')" 
+                                        onmouseenter="window.KendoClub.showQuickAssignHelp('kote')" 
+                                        onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
+                                        title="全部員の担当稽古を【小手打ち・出ばな】に一括設定">⚡ 小手</button>
+                                <button type="button" class="btn-quick-assign" 
+                                        onclick="window.KendoClub.setAllMembersPractice('do')" 
+                                        onmouseenter="window.KendoClub.showQuickAssignHelp('do')" 
+                                        onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
+                                        title="全部員の担当稽古を【胴打ち・抜き胴】に一括設定">🌀 胴</button>
+                                <button type="button" class="btn-quick-assign" 
+                                        onclick="window.KendoClub.setAllMembersPractice('tsuki')" 
+                                        onmouseenter="window.KendoClub.showQuickAssignHelp('tsuki')" 
+                                        onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
+                                        title="全部員の担当稽古を【諸手突き・間合い】に一括設定">🎯 突き</button>
                                 <button type="button" class="btn-quick-assign" 
                                         onclick="window.KendoClub.setAllMembersPractice('kakari')" 
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('kakari')" 
@@ -8379,6 +8655,17 @@
                                         onmouseenter="window.KendoClub.showQuickAssignHelp('rest')" 
                                         onmouseleave="window.KendoClub.showQuickAssignHelp(null)"
                                         title="全部員の担当稽古を【休養】に一括設定">🍵 全員休養</button>
+                                <div class="auto-rest-control-wrap ${(Number(ClubState.autoRestThreshold) || 0) > 0 ? 'is-enabled' : ''}"
+                                     onmouseenter="window.KendoClub.showQuickAssignHelp('auto_rest')"
+                                     onmouseleave="window.KendoClub.showQuickAssignHelp(null)">
+                                    <span class="auto-rest-label">⚙️ 自動休養:</span>
+                                    <select id="selAutoRestThreshold" class="sel-auto-rest" onchange="window.KendoClub.setAutoRestThreshold(this.value)" title="指定した疲労度以上の部員を自動で休養させます（担当稽古は保持）">
+                                        <option value="0" ${(Number(ClubState.autoRestThreshold) || 0) === 0 ? 'selected' : ''}>OFF</option>
+                                        <option value="50" ${Number(ClubState.autoRestThreshold) === 50 ? 'selected' : ''}>疲労50%↑</option>
+                                        <option value="60" ${Number(ClubState.autoRestThreshold) === 60 ? 'selected' : ''}>疲労60%↑</option>
+                                        <option value="70" ${Number(ClubState.autoRestThreshold) === 70 ? 'selected' : ''}>疲労70%↑</option>
+                                    </select>
+                                </div>
                             </div>
                             <div id="quickAssignHelpBox" class="quick-assign-help-box">
                                 <span class="help-box-icon">💡</span>
@@ -8475,9 +8762,21 @@
                                 <span class="q-icon">🏃</span>
                                 <span class="q-text">すり足</span>
                             </button>
-                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('suburi')" title="全部員の個別稽古を【素振り】に一括設定">
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('suburi')" title="全部員の個別稽古を【素振り・面打ち】に一括設定">
                                 <span class="q-icon">⚔️</span>
-                                <span class="q-text">素振り</span>
+                                <span class="q-text">面打ち</span>
+                            </button>
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('kote')" title="全部員の個別稽古を【小手打ち・出ばな】に一括設定">
+                                <span class="q-icon">⚡</span>
+                                <span class="q-text">小手</span>
+                            </button>
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('do')" title="全部員の個別稽古を【胴打ち・抜き胴】に一括設定">
+                                <span class="q-icon">🌀</span>
+                                <span class="q-text">胴</span>
+                            </button>
+                            <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('tsuki')" title="全部員の個別稽古を【諸手突き・間合い】に一括設定">
+                                <span class="q-icon">🎯</span>
+                                <span class="q-text">突き</span>
                             </button>
                             <button type="button" class="btn-quick-practice" onclick="window.KendoClub.setAllMembersPractice('kakari')" title="全部員の個別稽古を【掛かり】に一括設定">
                                 <span class="q-icon">🔥</span>
@@ -11436,18 +11735,7 @@
             : (m.skills ? (m.skills[item.key] || 0) : 0);
 
         const addVal = (m, item, amount) => {
-            const curVal = getVal(m, item);
-            const finalVal = Math.min(STAT_HARD_MAX, curVal + amount);
-            const actual = finalVal - curVal;
-            if (actual > 0) {
-                if (item.category === 'base') {
-                    m[item.key] = finalVal;
-                } else {
-                    if (!m.skills) m.skills = { men: 8, kote: 8, do: 8, tsuki: 6 };
-                    m.skills[item.key] = finalVal;
-                }
-            }
-            return actual;
+            return applyCappedStatDelta(m, item.category, item.key, amount);
         };
 
         // 公平比較のため比較前スナップショットを取得
@@ -13134,16 +13422,22 @@
                         }
                     }
                     m.assignedPractice = `special:${newPartner.id}`;
+                    m.restReturnPractice = null;
                     newPartner.assignedPractice = `special:${m.id}`;
+                    newPartner.restReturnPractice = null;
 
                     // 特訓パネルのペア選択とも自動同期
                     ClubState.selectedSpecialPartnerAId = m.id;
                     ClubState.selectedSpecialTargetId = newPartner.id;
                 } else {
                     m.assignedPractice = 'suburi';
+                    m.restReturnPractice = null;
                 }
+            } else if (practiceId === 'rest') {
+                assignMemberRestWithReturn(m);
             } else {
                 m.assignedPractice = practiceId;
+                m.restReturnPractice = null;
             }
 
             saveClubData();
@@ -13166,6 +13460,22 @@
                     }
                 }
             });
+            const noticeSlots = document.querySelectorAll('.member-practice-notice-slot[data-member-id]');
+            noticeSlots.forEach((slot) => {
+                const memId = slot.getAttribute('data-member-id');
+                const mem = byId.get(memId);
+                if (mem) {
+                    slot.innerHTML = buildMemberPracticeNoticeHtml(mem);
+                }
+            });
+            const autoRestWrap = document.querySelector('.auto-rest-control-wrap');
+            if (autoRestWrap) {
+                autoRestWrap.classList.toggle('is-enabled', (Number(ClubState.autoRestThreshold) || 0) > 0);
+            }
+            const selAutoRest = document.getElementById('selAutoRestThreshold');
+            if (selAutoRest && String(selAutoRest.value) !== String(Number(ClubState.autoRestThreshold) || 0)) {
+                selAutoRest.value = String(Number(ClubState.autoRestThreshold) || 0);
+            }
             const selA = document.getElementById('selSpecialPartnerA');
             if (selA && ClubState.selectedSpecialPartnerAId && selA.value !== ClubState.selectedSpecialPartnerAId) {
                 selA.value = ClubState.selectedSpecialPartnerAId;
@@ -13181,9 +13491,23 @@
             return true;
         },
 
+        setAutoRestThreshold: function (val) {
+            const num = Number(val);
+            ClubState.autoRestThreshold = [0, 50, 60, 70].includes(num) ? num : 0;
+            saveClubData();
+            if (!this.syncMemberPracticeSelectsInPlace()) {
+                renderClubUI();
+            }
+        },
+
         setAllMembersPractice: function (practiceId) {
             ClubState.members.forEach((m) => {
-                m.assignedPractice = practiceId;
+                if (practiceId === 'rest') {
+                    assignMemberRestWithReturn(m);
+                } else {
+                    m.assignedPractice = practiceId;
+                    m.restReturnPractice = null;
+                }
             });
             saveClubData();
             if (!this.syncMemberPracticeSelectsInPlace()) {
@@ -13196,11 +13520,11 @@
             members.forEach((m) => {
                 if ((m.fatigue || 0) >= threshold) {
                     const oldPartnerId = getSpecialPartnerId(m.assignedPractice);
-                    m.assignedPractice = 'rest';
+                    assignMemberRestWithReturn(m);
                     if (oldPartnerId) {
                         const oldPartner = members.find((item) => item.id === oldPartnerId);
                         if (oldPartner && getSpecialPartnerId(oldPartner.assignedPractice) === m.id) {
-                            oldPartner.assignedPractice = 'rest';
+                            assignMemberRestWithReturn(oldPartner);
                         }
                     }
                 }
